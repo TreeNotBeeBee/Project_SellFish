@@ -81,11 +81,18 @@ if len(sys.argv) > 1 and sys.argv[1] == "--target":
     fixture(sys.argv[2])
     raise SystemExit
 
-from mini_toolbar_smoke import choose_item, controller, desktop, field, tab, visible_ids
+from mini_toolbar_smoke import choose_item, controller, desktop, field, visible_ids
 import win32process
 from tint_ui_smoke import screen_rgb
 from ui_smoke import wait
 from window_picker_smoke import checked_click, escape
+
+
+def tab(panel, name):
+    # Use the physical tab so both selection and keyboard focus follow the page the user sees.
+    point = field(panel, name).rectangle().mid_point()
+    checked_click((point.x, point.y), panel.handle)
+    field(panel, {"BasicTab": "TargetBox", "AdvancedTab": "KeyEnabled"}[name])
 
 
 def test(exe, profile, title, capture=None):
@@ -129,12 +136,9 @@ def test(exe, profile, title, capture=None):
             return all(abs(a - b) <= 3 for a, b in zip(actual, expected))
 
         def click_dropper(label):
-            if label == "完成取色":
-                dropper.iface_invoke.Invoke()
-            else:
-                # Ending by physical click also verifies that the hook lets panel input through.
-                p = dropper.rectangle().mid_point()
-                checked_click((p.x, p.y), panel.handle)
+            # Both clicks must reach the button, including while the global picker is armed.
+            p = dropper.rectangle().mid_point()
+            checked_click((p.x, p.y), panel.handle)
             wait(lambda: dropper.window_text() == label, "eyedropper " + label)
 
         def row(number, name):
@@ -157,7 +161,6 @@ def test(exe, profile, title, capture=None):
              looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "empty keep selection preserves the original")
         keep.iface_toggle.Toggle()
         wait(lambda: "用吸管连续" in field(panel, "AdvancedHint").window_text(), "switch empty list back to normal")
-        panel.set_focus()
         # Esc immediately after the ready label must work even on a fresh picker.
         for _ in range(3):
             click_dropper("完成取色")
@@ -250,7 +253,6 @@ def test(exe, profile, title, capture=None):
             checked_click(point, root)
             wait(lambda: popup_control("HexTextBox") is None, "color confirmed")
 
-        panel.set_focus()
         palette_color(field(panel, "KeyPaletteAdd"), "#2850D8")
         wait(lambda: looks_like(12, 12, CHECKER[0]) and looks_like(250, 30, AMBER), "palette adds a rule")
         if capture:
