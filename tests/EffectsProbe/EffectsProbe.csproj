@@ -21,6 +21,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <Compile Include="../../BackdropOpacityLayer.cs" Link="BackdropOpacityLayer.cs" />
     <Compile Include="../../EffectSession.cs" Link="EffectSession.cs" />
+    <Compile Include="../../ColorKeyEffects.cs" Link="ColorKeyEffects.cs" />
     <Compile Include="../../NativeEffectOverlay.cs" Link="NativeEffectOverlay.cs" />
   </ItemGroup>
 </Project>

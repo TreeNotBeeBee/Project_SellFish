@@ -2,20 +2,11 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.UI;
 
 namespace WindowPilot;
 
 public sealed partial class MainWindow
 {
-    private static readonly Color DefaultKeyColor = Color.FromArgb(255, 0, 0, 255);
-    private readonly PercentageInput _keyRangeInput;
-    private readonly PercentageInput _keyStrengthInput;
-    private CancellationTokenSource? _colorPicking;
-    private int _keyRange;
-    private int _keyStrength = 100;
-
-    private int EffectiveKeyStrength => KeyEnabled.IsChecked == true ? _keyStrength : 0;
     private bool _pinned;
     private static string PinPath => Path.Combine(AppProfile.DirectoryPath, "tool-topmost.txt");
 
@@ -125,68 +116,5 @@ public sealed partial class MainWindow
     {
         if (AppWindow.Presenter is OverlappedPresenter presenter && presenter.IsAlwaysOnTop != _pinned)
             presenter.IsAlwaysOnTop = _pinned;
-    }
-
-    private void RefreshColorKeyControls(bool supported)
-    {
-        if (!supported) _colorPicking?.Cancel();
-        bool editing = supported && _colorPicking == null;
-        KeyEnabled.IsEnabled = KeyColorButton.IsEnabled = KeyEyedropper.IsEnabled = editing;
-        KeyRangeInput.IsEnabled = KeyStrengthInput.IsEnabled = editing;
-        string hint = _windows.Target == null ? "先到「基础」绑定要过滤颜色的窗口。" :
-            !supported ? "此窗口不支持颜色过滤。" :
-            _colorPicking != null ? "单击屏幕取色，按 Esc 取消。请选取目标的原始颜色。" :
-            "按窗口原色匹配，调大颜色范围可包含近似色。强度 100% 时，匹配处显示下方画面。";
-        if (AdvancedHint.Text != hint) AdvancedHint.Text = hint;
-    }
-
-    private void ShowKeyColor(Color color)
-    {
-        KeySwatchBrush.Color = color;
-        KeyHex.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-        AutomationProperties.SetName(KeyColorButton, "选择要过滤的颜色 " + KeyHex.Text);
-    }
-
-    private void ToggleColorKey(object sender, RoutedEventArgs args)
-    {
-        if (_ready && !_updating && _windows.Target != null && KeyEnabled.IsEnabled)
-            Run(ApplyAppearance);
-    }
-
-    private void SetKeyRange(int value)
-    {
-        _keyRange = value;
-        if (EffectiveKeyStrength > 0) ApplyAppearance();
-        Status("");
-    }
-
-    private void SetKeyStrength(int value)
-    {
-        _keyStrength = value;
-        if (KeyEnabled.IsChecked == true) ApplyAppearance();
-        Status("");
-    }
-
-    private async void PickScreenColor(object sender, RoutedEventArgs args)
-    {
-        if (!_ready || _colorPicking != null || !KeyEyedropper.IsEnabled || _windows.Target is not { } target) return;
-        using var cancellation = new CancellationTokenSource();
-        _colorPicking = cancellation;
-        try
-        {
-            SyncControls();
-            Status("");
-            var color = await ScreenPicker.PickColorAsync(cancellation.Token);
-            // 取色可跨屏、跨窗口。等待点击期间，原绑定可能已释放、关闭或切换。
-            if (_ready && !cancellation.IsCancellationRequested && _windows.Target == target && _windows.IsAlive())
-                KeyColorPicker.Color = color;
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { if (_ready && !cancellation.IsCancellationRequested) Status(ex.Message); }
-        finally
-        {
-            _colorPicking = null;
-            if (_ready) Run(SyncControls);
-        }
     }
 }

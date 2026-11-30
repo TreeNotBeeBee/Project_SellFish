@@ -14,6 +14,7 @@ import win32gui as gui
 SIZE = (288, 144)
 BLUE, NEAR_BLUE, AMBER = (40, 80, 216), (48, 89, 208), (251, 175, 74)
 CHECKER = ((72, 119, 113), (198, 217, 196))
+PALETTE = (BLUE, AMBER, NEAR_BLUE, (20, 180, 40), (145, 44, 196), (199, 35, 111), (40, 180, 190), (208, 115, 67))
 
 
 def fixture(title):
@@ -34,8 +35,10 @@ def fixture(title):
                 for x in range(0, SIZE[0], 24):
                     fill(dc, (x, y, x + 24, y + 24), CHECKER[(x // 24 + y // 24) % 2])
         elif role == "-palette":
-            fill(dc, (0, 0, 40, 36), BLUE)
-            fill(dc, (40, 0, 80, 36), tuple(255 - c for c in BLUE))
+            for i, rgb in enumerate(PALETTE):
+                x, y = (i % 4) * 40, (i // 4) * 18
+                fill(dc, (x, y, x + 20, y + 18), rgb)
+                fill(dc, (x + 20, y, x + 40, y + 18), tuple(255 - c for c in rgb))
         else:
             fill(dc, (0, 0, *SIZE), BLUE)
             # Distinct shades make both the matching range and the retained colors visible.
@@ -67,7 +70,7 @@ def fixture(title):
     cls.hInstance = win32api.GetModuleHandle(None)
     cls.lpszClassName, cls.lpfnWndProc = title, proc
     gui.RegisterClass(cls)
-    for suffix, size in (("-backdrop", SIZE), ("", SIZE), ("-palette", (80, 36))):
+    for suffix, size in (("-backdrop", SIZE), ("", SIZE), ("-palette", (160, 36))):
         hwnd = gui.CreateWindow(title, title + suffix, wc.WS_POPUP, 0, 0, *size, 0, 0, cls.hInstance, None)
         roles[hwnd] = suffix
         gui.ShowWindow(hwnd, wc.SW_SHOWNOACTIVATE)
@@ -78,7 +81,9 @@ if len(sys.argv) > 1 and sys.argv[1] == "--target":
     fixture(sys.argv[2])
     raise SystemExit
 
-from mini_toolbar_smoke import choose_item, controller, field, tab
+from mini_toolbar_smoke import choose_item, controller, desktop, field, tab, visible_ids
+from pywinauto import keyboard
+import win32process
 from tint_ui_smoke import screen_rgb
 from ui_smoke import wait
 from window_picker_smoke import checked_click, escape
@@ -110,62 +115,141 @@ def test(exe, profile, title, capture=None):
         tab(panel, "BasicTab")
         choose_item(panel, field(panel, "TargetBox"), title + " ")
         tab(panel, "AdvancedTab")
-        color, strength, match_range = [field(panel, name) for name in ("KeyColorButton", "KeyStrengthInput", "KeyRangeInput")]
         wait(dropper.is_enabled, "bound target enables screen color picking")
-        assert enabled.get_toggle_state() == 0 and strength.get_value() == "100" and match_range.get_value() == "0"
+        assert not enabled.is_enabled() and not any(i.startswith("KeyRow.") for i in visible_ids(panel))
 
-        source_point = gui.ClientToScreen(palette, (12, 14))
-        inverted = screen_rgb(source_point, palette) == tuple(255 - c for c in BLUE)
-        if inverted:
-            source_point = gui.ClientToScreen(palette, (52, 14))
-        assert screen_rgb(source_point, palette) == BLUE
+        inverted = screen_rgb(gui.ClientToScreen(palette, (12, 14)), palette) == tuple(255 - c for c in BLUE)
+        def source_point(index):
+            return gui.ClientToScreen(palette, (40 * (index % 4) + (28 if inverted else 8), 18 * (index // 4) + 8))
 
         def looks_like(xx, yy, rgb):
             expected = tuple(255 - c for c in rgb) if inverted else rgb
             actual = screen_rgb(gui.ClientToScreen(target, (xx, yy)), target)
             return all(abs(a - b) <= 3 for a, b in zip(actual, expected))
 
-        def arm():
+        def click_dropper(label):
             p = dropper.rectangle().mid_point()
             checked_click((p.x, p.y), panel.handle)
-            wait(lambda: not dropper.is_enabled(), "eyedropper armed")
+            wait(lambda: dropper.window_text() == label, "eyedropper " + label)
 
-        original = color.window_text()
-        arm()
-        assert gui.GetForegroundWindow() == panel.handle
-        escape()
-        wait(dropper.is_enabled, "Esc disarms eyedropper")
-        assert color.window_text() == original
-        arm()
-        checked_click(source_point, palette)
-        wait(lambda: "#2850D8" in color.window_text() and dropper.is_enabled(), "picked screen RGB from the other window")
-        assert [gui.SendMessage(palette, wc.WM_APP, n, 0) for n in range(2)] == [0, 0]
-        assert looks_like(12, 12, BLUE) and looks_like(36, 12, BLUE)
+        def row(number, name):
+            return field(panel, f"KeyRow.{number}.{name}")
+
+        def rows():
+            return {i for i in visible_ids(panel) if i.startswith("KeyRow.") and i.endswith(".Color")}
+
+        def pick(index):
+            point = source_point(index)
+            assert screen_rgb(point, palette) == PALETTE[index]
+            checked_click(point, palette)
+
+        def pick_done():
+            escape()
+            wait(lambda: dropper.window_text() == "吸管添加", "Esc finishes picking")
+
+        click_dropper("完成取色")
+        pick_done()
+        assert not rows()
         if capture:
             capture(target, "before")
-        enabled.iface_toggle.Toggle()
-        # Wait for the first captured frame: when the native target is dimmed ahead
-        # of that frame the background may already be visible across the entire test surface.
+        click_dropper("完成取色")
+        pick(0)
+        pick(1)
+        pick(0)
+        wait(lambda: len(rows()) == 2, "one eyedropper session adds blue and amber only once")
+        assert "#2850D8" in row(1, "Color").window_text() and "#FBAF4A" in row(2, "Color").window_text()
+        assert [gui.SendMessage(palette, wc.WM_APP, n, 0) for n in range(2)] == [0, 0]
+        click_dropper("吸管添加")
         wait(lambda: (looks_like(12, 12, CHECKER[0]) and looks_like(36, 12, CHECKER[1]) and
-                      looks_like(30, 116, NEAR_BLUE) and looks_like(250, 30, AMBER)),
-             "background shows through matching pixels while near-blue and amber stay visible")
+                      looks_like(30, 116, NEAR_BLUE) and looks_like(250, 30, CHECKER[1])),
+             "blue and amber both transparent, near-blue still intact")
+        assert enabled.get_toggle_state() == 1
+        assert row(1, "Range").get_value() == "0" and row(1, "Strength").get_value() == "100"
+        row(1, "Range").set_edit_text("15")
+        wait(lambda: looks_like(30, 116, CHECKER[1]), "only blue range widened")
+        row(2, "Strength").set_edit_text("45")
+        mixed = tuple(a * .55 + b * .45 for a, b in zip(AMBER, CHECKER[1]))
+        wait(lambda: looks_like(250, 30, mixed) and looks_like(12, 12, CHECKER[0]), "independent amber strength")
+        if capture:
+            capture(panel.handle, "rules")
+            capture(target, "after-multiple")
+        click_dropper("完成取色")
+        wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "show unfiltered colors for another sample")
+        pick(1)
+        pick_done()
+        assert len(rows()) == 2 and row(2, "Strength").get_value() == "45"
+        enabled.iface_toggle.Toggle()
+        wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "master switch pauses all rules")
+        enabled.iface_toggle.Toggle()
+        wait(lambda: looks_like(12, 12, CHECKER[0]) and looks_like(250, 30, mixed), "master switch restores rules")
+        row(2, "Strength").set_edit_text("0")
+        wait(lambda: looks_like(250, 30, AMBER) and looks_like(12, 12, CHECKER[0]), "zero affects only amber")
+        row(2, "Strength").set_edit_text("45")
+        wait(lambda: looks_like(250, 30, mixed), "restore amber strength")
+        row(1, "Delete").iface_invoke.Invoke()
+        wait(lambda: len(rows()) == 1 and looks_like(12, 12, BLUE) and looks_like(250, 30, mixed),
+             "deleting blue keeps amber at its own strength")
+        row(2, "Delete").iface_invoke.Invoke()
+        wait(lambda: not rows() and not enabled.is_enabled() and looks_like(250, 30, AMBER), "deleting last rule restores window")
+
+        # Unconstrained WinUI flyouts can be separate HWNDs. Search only this controller's process.
+        pid = panel.element_info.process_id
+        def popup_control(auto_id):
+            for window in desktop.windows(process=pid):
+                for item in window.descendants():
+                    if item.element_info.automation_id == auto_id and item.is_visible():
+                        return item
+            return None
+
+        def palette_color(button, rgb):
+            button.iface_invoke.Invoke()
+            wait(lambda: popup_control("HexTextBox"), "color palette opens")
+            hex_box = popup_control("HexTextBox")
+            hex_box.set_focus()
+            hex_box.set_edit_text(rgb)
+            assert win32process.GetWindowThreadProcessId(gui.GetForegroundWindow())[1] == pid
+            keyboard.send_keys("{TAB}")
+            popup_control("KeyPaletteConfirm").iface_invoke.Invoke()
+            wait(lambda: popup_control("HexTextBox") is None, "color confirmed")
+
+        panel.set_focus()
+        palette_color(field(panel, "KeyPaletteAdd"), "#2850D8")
+        wait(lambda: looks_like(12, 12, CHECKER[0]) and looks_like(250, 30, AMBER), "palette adds a rule")
         if capture:
             capture(target, "after")
-        match_range.set_edit_text("15")
-        wait(lambda: looks_like(30, 116, CHECKER[1]), "range includes neighboring blue")
-        strength.set_edit_text("50")
-        mixed = tuple((a + b) / 2 for a, b in zip(BLUE, CHECKER[0]))
-        wait(lambda: looks_like(12, 12, mixed), "half strength blends matching pixels with the background")
-        assert looks_like(250, 30, AMBER)
-        strength.set_edit_text("0")
-        wait(lambda: looks_like(12, 12, BLUE), "zero strength restores the target")
-        strength.set_edit_text("100")
-        wait(lambda: looks_like(12, 12, CHECKER[0]), "filter reapplied")
+        row(3, "Range").set_edit_text("15")
+        wait(lambda: looks_like(30, 116, CHECKER[1]), "palette rule range committed")
+        palette_color(row(3, "Color"), "#FBAF4A")
+        wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, CHECKER[1]), "editing swatch preserves row identity")
+        assert row(3, "Range").get_value() == "15"
+        click_dropper("完成取色")
         tab(panel, "BasicTab")
         choose_item(panel, field(panel, "TargetBox"), "释放")
-        wait(lambda: looks_like(12, 12, BLUE) and looks_like(30, 116, NEAR_BLUE), "release restores original appearance")
+        wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "release restores original appearance")
         tab(panel, "AdvancedTab")
-        assert enabled.get_toggle_state() == 0 and not dropper.is_enabled()
+        assert not rows() and not dropper.is_enabled()
+        tab(panel, "BasicTab")
+        choose_item(panel, field(panel, "TargetBox"), title + " ")
+        tab(panel, "AdvancedTab")
+        assert dropper.is_enabled() and not rows() and not enabled.is_enabled()
+        click_dropper("完成取色")
+        for i in range(len(PALETTE)):
+            pick(i)
+        pick_done()
+        wait(lambda: "共 8 色" in field(panel, "AdvancedHint").window_text(), "eight colors retained beyond the viewport")
+        wait(lambda: (looks_like(12, 12, CHECKER[0]) and looks_like(30, 116, CHECKER[1]) and
+                      looks_like(250, 30, CHECKER[1]) and looks_like(148, 84, (244, 239, 216))),
+             "eight-rule GPU mask keeps the unselected sail intact")
+        scroll = field(panel, "KeyScroll").iface_scroll
+        assert scroll.CurrentVerticallyScrollable
+        scroll.SetScrollPercent(-1, 100)
+        last = row(8, "Color")
+        assert "#D07343" in last.window_text() and not last.element_info.element.CurrentIsOffscreen
+        row(8, "Delete").iface_invoke.Invoke()
+        wait(lambda: "共 7 色" in field(panel, "AdvancedHint").window_text(), "remove the last color after scrolling")
+        scroll.SetScrollPercent(-1, 0)
+        assert "#2850D8" in row(1, "Color").window_text() and row(1, "Strength").get_value() == "100"
+
 
 
 def run(exe, capture=None):

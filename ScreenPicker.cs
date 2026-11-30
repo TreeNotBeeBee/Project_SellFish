@@ -21,44 +21,55 @@ internal static class ScreenPicker
         return target;
     }
 
-    internal static async Task<Color> PickColorAsync(CancellationToken token)
-    {
-        var click = await PickClickAsync(token);
-        token.ThrowIfCancellationRequested();
-        // 屏幕像素按桌面的合成结果读取。采样放在钩子返回之后，也不会触发被点击的控件。
-        return ReadPixel(click.Point);
-    }
+    internal static Task PickColorsAsync(Action<Color> onColor, CancellationToken token)
+        => PickClickAsync(token, onColor);
 
-    private static async Task<PickedClick> PickClickAsync(CancellationToken token)
+    private static async Task<PickedClick> PickClickAsync(CancellationToken token, Action<Color>? onColor = null)
     {
         var dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("请从控制面板开始点选。");
         if (Interlocked.CompareExchange(ref _picking, 1, 0) != 0)
             throw new InvalidOperationException("已有点选正在进行。请先完成点选，或按 Esc 取消。");
-        try { return await CaptureClickAsync(dispatcher, token); }
+        try { return await CaptureClickAsync(dispatcher, token, onColor); }
         finally { Interlocked.Exchange(ref _picking, 0); }
     }
 
-    private static async Task<PickedClick> CaptureClickAsync(DispatcherQueue dispatcher, CancellationToken token)
+    private static async Task<PickedClick> CaptureClickAsync(DispatcherQueue dispatcher, CancellationToken token, Action<Color>? onColor)
     {
         var completion = new TaskCompletionSource<PickedClick>(TaskCreationOptions.RunContinuationsAsynchronously);
         PickedClick? pressed = null;
         bool escapeHeld = false, cancelling = false;
         HookProc mouse = (code, message, data) =>
         {
-            if (code >= 0 && message == 0x0201 && !completion.Task.IsCompleted && !token.IsCancellationRequested) // WM_LBUTTONDOWN
+            if (code >= 0 && message == 0x0201 && !cancelling && !completion.Task.IsCompleted && !token.IsCancellationRequested) // WM_LBUTTONDOWN
             {
                 // MSLLHOOKSTRUCT 的前两个整数是有符号的物理屏幕坐标（副屏可能为负）。
                 var point = Marshal.PtrToStructure<EffectNative.Point>(data);
                 var root = GetAncestor(WindowFromPoint(point), 2); // GA_ROOT 保留独立对话框，子控件归到窗口。
                 var thread = GetWindowThreadProcessId(root, out var pid);
+                // 连续取色时面板仍可操作，尤其是「完成取色」、分页和关闭按钮。
+                if (onColor != null && pid == Environment.ProcessId)
+                    return CallNextHookEx(0, code, message, data);
                 pressed = new(point, root, thread, pid);
                 return 1;
             }
             if (code >= 0 && message == 0x0202 && pressed is { } click) // WM_LBUTTONUP
             {
                 pressed = null;
-                if (!cancelling && !token.IsCancellationRequested) completion.TrySetResult(click);
-                else if (!escapeHeld) completion.TrySetCanceled();
+                if (cancelling || token.IsCancellationRequested)
+                {
+                    if (!escapeHeld) completion.TrySetCanceled();
+                }
+                else if (onColor == null) completion.TrySetResult(click);
+                else
+                {
+                    // 只在钩子中记录坐标。排队读取像素与更新列表，避免阻塞系统输入。
+                    dispatcher.TryEnqueue(DispatcherQueuePriority.High, () =>
+                    {
+                        if (token.IsCancellationRequested || completion.Task.IsFaulted) return;
+                        try { onColor(ReadPixel(click.Point)); }
+                        catch (Exception ex) { completion.TrySetException(ex); }
+                    });
+                }
                 return 1;
             }
             return CallNextHookEx(0, code, message, data);
@@ -76,14 +87,17 @@ internal static class ScreenPicker
                 if (escapeHeld && message is (0x0101 or 0x0105)) // KEYUP / SYSKEYUP
                 {
                     escapeHeld = false;
-                    if (pressed == null) completion.TrySetCanceled();
+                    if (pressed == null)
+                        dispatcher.TryEnqueue(DispatcherQueuePriority.High, () => completion.TrySetCanceled());
                     return 1;
                 }
             }
             return CallNextHookEx(0, code, message, data);
         };
 
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        // 单次选窗口仍有超时；连续取色由用户完成或由面板生命周期取消。
+        using var deadline = new CancellationTokenSource();
+        if (onColor == null) deadline.CancelAfter(TimeSpan.FromSeconds(45));
         using var timeout = deadline.Token.Register(() => completion.TrySetCanceled(deadline.Token));
         using var cancellation = token.Register(() =>
         {

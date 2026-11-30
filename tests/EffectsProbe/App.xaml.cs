@@ -181,7 +181,9 @@ public partial class App : Application
                 "reshownOverlay", "zeroOverlay", "tintQuarter", "tintFull", "tintColorOnlyChange",
                 "tintStacked", "tintZeroWithEffects", "tintHitTarget", "tintHidden", "tintReshown", "tintZeroAlone",
                 "tintRestoredOriginal", "tintAlphaMask", "keyExact", "keyLiveBackdrop", "keyPartial",
-                "keyRange", "keyStacked", "keyDisabled", "keySourceAlpha", "keyCustomRgb", "keyNeutralRgb"
+                "keyRange", "keyStacked", "keyDisabled", "keySourceAlpha", "keyCustomRgb", "keyNeutralRgb",
+                "multiKeySeparate", "multiKeyRemoved", "multiKeyOverlap", "multiKeyReordered",
+                "multiKeyZero", "multiKeySourceAlpha", "multiKeyStacked", "multiKeyResize", "multiKeyCleared"
             ];
             result["success"] = !result.ContainsKey("rendererFailure") && Convert.ToInt64(result["invertFrames"]) > 0
                 && checks.All(check => (bool)result[check]);
@@ -303,6 +305,18 @@ public partial class App : Application
         result["keySourcePixels"] = Convert.ToHexString(actual);
         result["keySourceAlpha"] = actual.SequenceEqual(sourcePixels);
 
+        using var multipleKeys = new ColorKeyEffects(source, [
+            new(Color.FromArgb(255, 255, 0, 0), 0, 50), new(Color.FromArgb(255, 0, 0, 255), 0, 100)]);
+        using (var drawing = output.CreateDrawingSession())
+        {
+            drawing.Clear(Color.FromArgb(0, 0, 0, 0));
+            drawing.DrawImage(multipleKeys.Output);
+        }
+        actual = output.GetPixelBytes();
+        result["multiKeySourcePixels"] = Convert.ToHexString(actual);
+        result["multiKeySourceAlpha"] = BitConverter.ToUInt32(actual, 0) == 0 &&
+            MatchesPixel(BitConverter.ToUInt32(actual, 4), 0x40400000, 1);
+
         // Distinguish luminosity as well as hue. An exact white key must keep black and gray.
         uint[] swatches = [0xFF3486DE, 0xFF3486DD, 0xFF000000, 0xFF808080, 0xFFFFFFFF];
         using var palette = CanvasBitmap.CreateFromBytes(device, swatches.SelectMany(BitConverter.GetBytes).ToArray(),
@@ -365,6 +379,31 @@ public partial class App : Application
         await Check("keyRange", 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFF0000);
         effects.Update(_target, true, true, 50, false, false, yellow, 100, blue, 0, 100);
         await Check("keyStacked", 0xFFFFFFFF, 0xFFFFFF80, 0xFFFFFF80);
+        var red = Color.FromArgb(255, 255, 0, 0);
+        var near = Color.FromArgb(255, 0, 0, 254);
+        void SetKeys(params ColorKeyRule[] keys) => effects.Update(_target, false, false, 100, false, false, default, 0, keys);
+        SetKeys(new(blue, 0, 100), new(red, 0, 50));
+        await Check("multiKeySeparate", 0xFFFFFFFF, 0xFF0000FE, 0xFFFF8080);
+        int oldLength = effects.ReadRenderedPixelsForDiagnostics()!.Length;
+        EffectNative.SetWindowPos(_target, 0, 0, 0, 580, 380, 0x16); // retain position and Z order
+        for (int i = 0; i < 40 && (effects.ReadRenderedPixelsForDiagnostics()?.Length ?? 0) <= oldLength; i++)
+            await Task.Delay(32);
+        await Check("multiKeyResize", 0xFFFFFFFF, 0xFF0000FE, 0xFFFF8080);
+        result["multiKeyResize"] = (bool)result["multiKeyResize"] && effects.ReadRenderedPixelsForDiagnostics()?.Length > oldLength;
+        effects.Update(_target, true, true, 50, false, false, yellow, 100, [new(blue, 0, 100), new(red, 0, 50)]);
+        await Check("multiKeyStacked", 0xFFFFFFFF, 0xFFFFFF80, 0xFFFFFFBF);
+        SetKeys(new ColorKeyRule(red, 0, 50));
+        await Check("multiKeyRemoved", 0xFF0000FF, 0xFF0000FE, 0xFFFF8080);
+        var broad = new ColorKeyRule(blue, 8, 50);
+        var exact = new ColorKeyRule(near, 0, 75);
+        SetKeys(broad, exact);
+        await Check("multiKeyOverlap", 0xFF8080FF, 0xFFBFBFFF, 0xFFFF0000);
+        SetKeys(exact, broad);
+        await Check("multiKeyReordered", 0xFF8080FF, 0xFFBFBFFF, 0xFFFF0000);
+        SetKeys(broad with { Strength = 0 }, exact);
+        await Check("multiKeyZero", 0xFF0000FF, 0xFFBFBFFF, 0xFFFF0000);
+        SetKeys();
+        result["multiKeyCleared"] = !effects.IsRunning && effects.OverlayHandle == 0;
         effects.Update(_target, false, false, 100, false, false, keyColor: blue, keyStrength: 0);
         SetLayeredWindowAttributes(_target, 0, 255, 2);
         await Check("keyDisabled", 0xFF0000FF, 0xFF0000FE, 0xFFFF0000);

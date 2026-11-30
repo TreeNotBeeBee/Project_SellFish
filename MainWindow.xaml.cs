@@ -33,7 +33,7 @@ public sealed partial class MainWindow : Window
     private bool _ready;
     private long _retryGuardAt;
 
-    private bool HasFilters => _invert || _gray || _tintStrength > 0 || EffectiveKeyStrength > 0;
+    private bool HasFilters => _invert || _gray || _tintStrength > 0 || ActiveColorKeys.Length > 0;
 
     public MainWindow()
     {
@@ -46,15 +46,6 @@ public sealed partial class MainWindow : Window
         ShowTintColor(_defaultTint);
         _opacityInput = new(this, OpacityInput, "不透明度", () => _requestedOpacity, SetRequestedOpacity);
         _tintInput = new(this, TintStrengthInput, "滤镜强度", () => _tintStrength, SetTintStrength);
-        _keyRangeInput = new(this, KeyRangeInput, "颜色范围", () => _keyRange, SetKeyRange);
-        _keyStrengthInput = new(this, KeyStrengthInput, "过滤强度", () => _keyStrength, SetKeyStrength);
-        KeyColorPicker.Color = DefaultKeyColor;
-        ShowKeyColor(DefaultKeyColor);
-        KeyColorPicker.ColorChanged += (_, args) =>
-        {
-            ShowKeyColor(args.NewColor);
-            if (_ready && _windows.Target != null && EffectiveKeyStrength > 0) Run(ApplyAppearance);
-        };
         TintColorPicker.ColorChanged += (_, args) =>
         {
             ShowTintColor(args.NewColor);
@@ -112,8 +103,7 @@ public sealed partial class MainWindow : Window
             _guard.Stop();
             _opacityInput.Stop();
             _tintInput.Stop();
-            _keyRangeInput.Stop();
-            _keyStrengthInput.Stop();
+            ClearColorKeys();
             _shortcuts?.Dispose();
             _effects.Dispose();
             _panel.Dispose();
@@ -297,12 +287,10 @@ public sealed partial class MainWindow : Window
         // 恢复窗口前撤销延迟提交与屏幕取色，避免把旧输入应用到下一次绑定。
         _opacityInput.Stop();
         _tintInput.Stop();
-        _keyRangeInput.Stop();
-        _keyStrengthInput.Stop();
         _colorPicking?.Cancel();
         _pendingChoice = null;
         TintColorButton.Flyout.Hide();
-        KeyColorButton.Flyout.Hide();
+        KeyPaletteFlyout.Hide();
         _effects.Stop();
         _windows.Release();
         ResetBindingFilters();
@@ -403,11 +391,7 @@ public sealed partial class MainWindow : Window
     {
         ResetFilters();
         TintColorPicker.Color = _defaultTint;
-        KeyColorPicker.Color = DefaultKeyColor;
-        _keyRange = 0;
-        _keyStrength = 100;
-        _keyRangeInput.ShowValue();
-        _keyStrengthInput.ShowValue();
+        ClearColorKeys();
     }
 
     private void ApplyAppearance()
@@ -421,7 +405,7 @@ public sealed partial class MainWindow : Window
             if (render) _windows.SetOpacityByte(1);
             else _windows.SetOpacity(_requestedOpacity);
             if (render) _effects.Update(target.Handle, _invert, _gray, _requestedOpacity, false, _windows.IsTopmost,
-                TintColorPicker.Color, _tintStrength, KeyColorPicker.Color, _keyRange, EffectiveKeyStrength);
+                TintColorPicker.Color, _tintStrength, ActiveColorKeys);
         }
         catch
         {

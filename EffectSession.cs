@@ -35,8 +35,8 @@ public sealed class EffectSession : IDisposable
     private int _opacity = 100;
     private Color _tintColor;
     private int _tintStrength;
-    private Color _keyColor;
-    private int _keyRange, _keyStrength;
+    private ColorKeyRule[] _keys = [];
+    private ColorKeyEffects? _keyEffects;
     private int _pending;
     private int _generation;
     private long _lastFrame;
@@ -62,18 +62,25 @@ public sealed class EffectSession : IDisposable
 
     public void Update(nint hwnd, bool invert, bool grayscale, int opacity, bool hidden, bool topmost,
         Color tintColor = default, int tintStrength = 0, Color keyColor = default, int keyRange = 0, int keyStrength = 0)
+        => Update(hwnd, invert, grayscale, opacity, hidden, topmost, tintColor, tintStrength,
+            [new ColorKeyRule(keyColor, keyRange, keyStrength)]);
+
+    internal void Update(nint hwnd, bool invert, bool grayscale, int opacity, bool hidden, bool topmost,
+        Color tintColor, int tintStrength, ColorKeyRule[] keys)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_dispatcher.HasThreadAccess) throw new InvalidOperationException("颜色效果必须在界面线程更新。");
         if (opacity is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(opacity));
         if (tintStrength is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(tintStrength));
-        if (keyRange is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(keyRange));
-        if (keyStrength is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(keyStrength));
-        if (hwnd == 0 || (!invert && !grayscale && tintStrength == 0 && keyStrength == 0)) { Stop(); return; }
+        foreach (var key in keys)
+            if (key.Range is < 0 or > 100 || key.Strength is < 0 or > 100)
+                throw new ArgumentOutOfRangeException(nameof(keys), "颜色范围和过滤强度必须在 0 到 100 之间。");
+        var active = keys.Where(key => key.Strength > 0).ToArray();
+        if (hwnd == 0 || (!invert && !grayscale && tintStrength == 0 && active.Length == 0)) { Stop(); return; }
+        bool keysChanged = !_keys.AsSpan().SequenceEqual(active);
         bool changed = _invert != invert || _grayscale != grayscale || _opacity != opacity ||
             _tintStrength != tintStrength || (tintStrength > 0 && !_tintColor.Equals(tintColor)) ||
-            _keyStrength != keyStrength || (keyStrength > 0 && (_keyRange != keyRange || !_keyColor.Equals(keyColor))) ||
-            (_hidden && !hidden);
+            keysChanged || (_hidden && !hidden);
         bool restart = _target != hwnd || _session is null;
         if (restart) Stop();
         _invert = invert;
@@ -83,9 +90,8 @@ public sealed class EffectSession : IDisposable
         _topmost = topmost;
         _tintStrength = tintStrength;
         _tintColor = tintColor;
-        _keyColor = keyColor;
-        _keyRange = keyRange;
-        _keyStrength = keyStrength;
+        if (keysChanged) ClearKeyEffects();
+        _keys = active;
         if (restart) Start(hwnd);
         else if (changed)
         {
@@ -165,6 +171,7 @@ public sealed class EffectSession : IDisposable
         {
             _size = content;
             _renderTarget?.Dispose(); _renderTarget = null;
+            ClearKeyEffects();
             _sourceCopy?.Dispose(); _sourceCopy = null;
             int generation = _generation;
             // Recreate only after the current capture frame has been returned to its pool.
@@ -187,16 +194,9 @@ public sealed class EffectSession : IDisposable
         if (_device is null || _overlay is null || _sourceCopy is null) return;
         if (_hidden || _opacity == 0 || !EffectNative.IsWindowVisible(_target) || EffectNative.IsIconic(_target)) { _overlay.Hide(); return; }
         ICanvasImage image = _sourceCopy;
-        // 抠色以捕获的原图为准，后续的反色、灰度和染色不会改变哪些像素被选中。
-        using var keyed = _keyStrength > 0 ? CreateColorKeyEffect(image, _keyColor, _keyRange) : null;
-        // 部分强度对预乘后的 RGBA 做线性插值，未命中部分的颜色和透明度保持原值。
-        using var partial = _keyStrength is > 0 and < 100 ? new ArithmeticCompositeEffect
-        {
-            Source1 = image, Source2 = keyed, MultiplyAmount = 0,
-            Source1Amount = 1 - _keyStrength / 100f, Source2Amount = _keyStrength / 100f
-        } : null;
-        if (partial is not null) image = partial;
-        else if (keyed is not null) image = keyed;
+        // 所有规则先匹配原图，再叠加基础页的反色、灰度与染色。
+        if (_keys.Length > 0)
+            image = (_keyEffects ??= new ColorKeyEffects(_sourceCopy, _keys)).Output;
         using var invert = _invert ? new InvertEffect { Source = image } : null;
         if (invert is not null) image = invert;
         using var grayscale = _grayscale ? new GrayscaleEffect { Source = image } : null;
@@ -257,6 +257,12 @@ public sealed class EffectSession : IDisposable
         Failed?.Invoke(message);
     }
 
+    private void ClearKeyEffects()
+    {
+        _keyEffects?.Dispose();
+        _keyEffects = null;
+    }
+
     public void Stop()
     {
         _generation++;
@@ -267,7 +273,9 @@ public sealed class EffectSession : IDisposable
         _pool?.Dispose(); _pool = null;
         _item = null;
         _renderTarget?.Dispose(); _renderTarget = null;
+        ClearKeyEffects();
         _sourceCopy?.Dispose(); _sourceCopy = null;
+        _keys = [];
         _overlay?.Dispose(); _overlay = null;
         _device?.Dispose(); _device = null;
         _target = 0; _hasFrame = false; _lastFrame = 0;

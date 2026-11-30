@@ -167,52 +167,75 @@
                 <Button x:Name="OpacityDownShortcutClear" Grid.Row="3" Grid.Column="2" Style="{StaticResource ClearShortcutButton}"
                         AutomationProperties.AutomationId="OpacityDownShortcutClear" AutomationProperties.Name="清除减少不透明度快捷键"/>
         </Grid>
-        <StackPanel x:Name="AdvancedPage" Grid.Row="1" Visibility="Collapsed" Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="9">
+        <Grid x:Name="AdvancedPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="4">
+            <Grid.Resources>
+                <DataTemplate x:Key="ColorKeyRow">
+                    <Grid ColumnDefinitions="*,96,96,38" ColumnSpacing="6" Margin="0,0,12,0">
+                        <Button x:Name="ColorButton" Padding="6,2" MinHeight="28" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border x:Name="Swatch" Width="17" Height="17" CornerRadius="2" BorderThickness="1"
+                                        BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="Hex" FontFamily="Consolas" FontSize="13" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBox x:Name="RangeBox" Grid.Column="1" MaxLength="3" InputScope="Number"
+                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="4,2"
+                                 MinHeight="28" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                 ToolTipService.ToolTip="0 只匹配该颜色，调大可包含近似色"/>
+                        <TextBox x:Name="StrengthBox" Grid.Column="2" MaxLength="3" InputScope="Number"
+                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="4,2"
+                                 MinHeight="28" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                 ToolTipService.ToolTip="0 保留原色，100 使匹配处完全透明"/>
+                        <Button x:Name="DeleteButton" Grid.Column="3" HorizontalAlignment="Center" Width="30"
+                                MinWidth="0" MinHeight="28" Padding="0" ToolTipService.ToolTip="删除这个颜色">
+                            <FontIcon Glyph="&#xE74D;" FontSize="14"/>
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </Grid.Resources>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8">
                 <CheckBox x:Name="KeyEnabled" Content="启用颜色过滤" Style="{StaticResource PanelCheckBox}"
                           AutomationProperties.AutomationId="KeyEnabled" Click="ToggleColorKey"/>
-                <Button x:Name="KeyColorButton" Width="32" Height="32" MinWidth="0" Padding="0"
-                        AutomationProperties.AutomationId="KeyColorButton" ToolTipService.ToolTip="选择要过滤的颜色">
-                    <Button.Flyout>
-                        <Flyout ShouldConstrainToRootBounds="False">
-                            <ColorPicker x:Name="KeyColorPicker" IsAlphaEnabled="False" IsMoreButtonVisible="False"
-                                         IsColorPreviewVisible="False" AutomationProperties.AutomationId="KeyColorPicker"
-                                         AutomationProperties.Name="要过滤的颜色"/>
-                        </Flyout>
-                    </Button.Flyout>
-                    <Border Width="22" Height="22" CornerRadius="2" BorderThickness="1"
-                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
-                        <Border.Background><SolidColorBrush x:Name="KeySwatchBrush"/></Border.Background>
-                    </Border>
-                </Button>
-                <TextBlock x:Name="KeyHex" MinWidth="66" Style="{StaticResource FieldLabel}" FontFamily="Consolas"
-                           AutomationProperties.AutomationId="KeyHex"/>
                 <Button x:Name="KeyEyedropper" Click="PickScreenColor" AutomationProperties.AutomationId="KeyEyedropper"
-                        AutomationProperties.Name="屏幕取色" ToolTipService.ToolTip="单击屏幕上要吸取的颜色，按 Esc 取消">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        ToolTipService.ToolTip="连续点击屏幕添加颜色，按 Esc 或再次点击此按钮完成">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
                         <FontIcon Glyph="&#xEF3C;" FontSize="14"/>
-                        <TextBlock Text="屏幕取色"/>
+                        <TextBlock x:Name="KeyPickLabel" Text="吸管添加"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="KeyPaletteAdd" Content="色盘添加" Click="AddPaletteColor" AutomationProperties.AutomationId="KeyPaletteAdd">
+                    <FlyoutBase.AttachedFlyout>
+                        <Flyout x:Name="KeyPaletteFlyout" ShouldConstrainToRootBounds="False">
+                            <StackPanel Spacing="6">
+                                <ColorPicker x:Name="KeyColorPicker" IsAlphaEnabled="False" IsMoreButtonVisible="False"
+                                             IsColorPreviewVisible="False" AutomationProperties.AutomationId="KeyColorPicker"
+                                             AutomationProperties.Name="要过滤的颜色"/>
+                                <Button x:Name="KeyPaletteConfirm" Content="添加" HorizontalAlignment="Right"
+                                        Click="ConfirmPaletteColor" AutomationProperties.AutomationId="KeyPaletteConfirm"/>
+                            </StackPanel>
+                        </Flyout>
+                    </FlyoutBase.AttachedFlyout>
+                </Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="9">
-                <TextBlock Text="颜色范围" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="KeyRangeInput" Width="64" Text="0" MaxLength="3" InputScope="Number"
-                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="6,4"
-                         IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" AutomationProperties.AutomationId="KeyRangeInput"
-                         AutomationProperties.Name="颜色范围百分比" ToolTipService.ToolTip="0 只匹配所选颜色，调大可包含近似颜色"/>
-                <TextBlock Text="%" Style="{StaticResource FieldLabel}"/>
-                <TextBlock Text="过滤强度" Margin="14,0,0,0" Style="{StaticResource FieldLabel}"/>
-                <TextBox x:Name="KeyStrengthInput" Width="64" Text="100" MaxLength="3" InputScope="Number"
-                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="6,4"
-                         IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" AutomationProperties.AutomationId="KeyStrengthInput"
-                         AutomationProperties.Name="过滤强度百分比" ToolTipService.ToolTip="100 使匹配的颜色完全透明，0 保留原图"/>
-                <TextBlock Text="%" Style="{StaticResource FieldLabel}"/>
-            </StackPanel>
-            <TextBlock x:Name="AdvancedHint" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"
+            <Grid x:Name="KeyColumns" Grid.Row="1" ColumnDefinitions="*,96,96,38" ColumnSpacing="6" Margin="0,0,12,0">
+                <TextBlock Text="颜色" Style="{StaticResource FieldLabel}" Margin="6,0,0,0"/>
+                <TextBlock Grid.Column="1" Text="范围 (%)" HorizontalAlignment="Center" Style="{StaticResource FieldLabel}"/>
+                <TextBlock Grid.Column="2" Text="强度 (%)" HorizontalAlignment="Center" Style="{StaticResource FieldLabel}"/>
+            </Grid>
+            <ScrollViewer x:Name="KeyScroll" Grid.Row="2" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.AutomationId="KeyScroll" AutomationProperties.Name="颜色列表">
+                <StackPanel x:Name="KeyRows" Spacing="3"/>
+            </ScrollViewer>
+            <TextBlock x:Name="AdvancedHint" Grid.Row="3" TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}"
                        AutomationProperties.AutomationId="AdvancedHint" AutomationProperties.LiveSetting="Polite"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-        </StackPanel>
+        </Grid>
         <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
             <StackPanel x:Name="SettingsOverview" Spacing="10">
                 <CheckBox x:Name="ToolPin" Content="sell fish 始终置顶" Click="SetToolPin"
