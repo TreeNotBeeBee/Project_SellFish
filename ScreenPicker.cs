@@ -21,19 +21,20 @@ internal static class ScreenPicker
         return target;
     }
 
-    internal static Task PickColorsAsync(Action<Color> onColor, CancellationToken token)
-        => PickClickAsync(token, onColor);
+    internal static Task PickColorsAsync(Action<Color> onColor, Action onReady, CancellationToken token)
+        => PickClickAsync(token, onColor, onReady);
 
-    private static async Task<PickedClick> PickClickAsync(CancellationToken token, Action<Color>? onColor = null)
+    private static async Task<PickedClick> PickClickAsync(CancellationToken token, Action<Color>? onColor = null, Action? onReady = null)
     {
         var dispatcher = DispatcherQueue.GetForCurrentThread() ?? throw new InvalidOperationException("请从控制面板开始点选。");
         if (Interlocked.CompareExchange(ref _picking, 1, 0) != 0)
             throw new InvalidOperationException("已有点选正在进行。请先完成点选，或按 Esc 取消。");
-        try { return await CaptureClickAsync(dispatcher, token, onColor); }
+        try { return await CaptureClickAsync(dispatcher, token, onColor, onReady); }
         finally { Interlocked.Exchange(ref _picking, 0); }
     }
 
-    private static async Task<PickedClick> CaptureClickAsync(DispatcherQueue dispatcher, CancellationToken token, Action<Color>? onColor)
+    private static async Task<PickedClick> CaptureClickAsync(DispatcherQueue dispatcher, CancellationToken token,
+        Action<Color>? onColor, Action? onReady)
     {
         var completion = new TaskCompletionSource<PickedClick>(TaskCreationOptions.RunContinuationsAsynchronously);
         PickedClick? pressed = null;
@@ -117,6 +118,8 @@ internal static class ScreenPicker
             if (mouseHook == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "无法启动鼠标点选。");
             keyboardHook = SetWindowsHookExW(13, keyboard, module, 0); // WH_KEYBOARD_LL
             if (keyboardHook == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "无法启用 Esc 取消点选。");
+            // 等鼠标点选和 Esc 的钩子都安装好，面板才显示「完成取色」。
+            onReady?.Invoke();
             return await completion.Task;
         }
         finally

@@ -158,8 +158,10 @@ def test(exe, profile, title, capture=None):
         keep.iface_toggle.Toggle()
         wait(lambda: "用吸管连续" in field(panel, "AdvancedHint").window_text(), "switch empty list back to normal")
         panel.set_focus()
-        click_dropper("完成取色")
-        pick_done()
+        # Esc immediately after the ready label must work even on a fresh picker.
+        for _ in range(3):
+            click_dropper("完成取色")
+            pick_done()
         assert not rows()
         if capture:
             capture(target, "before")

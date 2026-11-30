@@ -11,6 +11,7 @@ public sealed partial class MainWindow
     private readonly List<ColorKeyRow> _colorRows = [];
     private ColorKeyRule[] _configuredKeys = [];
     private CancellationTokenSource? _colorPicking;
+    private bool _colorPickerArmed;
     private ColorKeyRow? _paletteRow;
     private int _nextColorRowId;
 
@@ -31,13 +32,14 @@ public sealed partial class MainWindow
         bool keepSelected = KeyMode == ColorKeyMode.KeepSelected;
         string heading = keepSelected ? "保留强度 (%)" : "过滤强度 (%)";
         if (KeyStrengthHeading.Text != heading) KeyStrengthHeading.Text = heading;
-        string label = picking ? "完成取色" : "吸管添加";
+        string label = _colorPickerArmed ? "完成取色" : picking ? "准备取色…" : "吸管添加";
         KeyPickLabel.Text = label;
         AutomationProperties.SetName(KeyEyedropper, label);
         string hint;
         if (_windows.Target == null) hint = "先到「基础」绑定要过滤颜色的窗口。";
         else if (!supported) hint = "此窗口不支持颜色过滤。";
-        else if (picking) hint = $"已选 {count} 色。继续点击屏幕添加，按 Esc 或点「完成取色」应用。";
+        else if (_colorPickerArmed) hint = $"已选 {count} 色。继续点击屏幕添加，按 Esc 或点「完成取色」应用。";
+        else if (picking) hint = "正在准备屏幕取色。";
         else if (count == 0) hint = keepSelected ? "用吸管或色盘添加要保留的颜色，添加前显示原窗口。"
                                                 : "用吸管连续点选屏幕上的颜色，或从色盘添加。";
         else if (KeyEnabled.IsChecked != true) hint = $"已暂停，共 {count} 色。勾选「启用颜色过滤」即可应用。";
@@ -147,12 +149,17 @@ public sealed partial class MainWindow
                 if (_colorPicking == session && !session.IsCancellationRequested &&
                     _ready && _windows.Target == target && _windows.IsAlive())
                     AddOrEditColor(color);
+            }, () =>
+            {
+                _colorPickerArmed = true;
+                SyncControls();
             }, session.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (_ready && !session.IsCancellationRequested) Status(ex.Message); }
         finally
         {
+            _colorPickerArmed = false;
             _colorPicking = null;
             if (_ready) Run(() =>
             {
