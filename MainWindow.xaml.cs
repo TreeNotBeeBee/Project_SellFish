@@ -405,7 +405,7 @@ public sealed partial class MainWindow : Window
             if (render) _windows.SetOpacityByte(1);
             else _windows.SetOpacity(_requestedOpacity);
             if (render) _effects.Update(target.Handle, _invert, _gray, _requestedOpacity, false, _windows.IsTopmost,
-                TintColorPicker.Color, _tintStrength, ActiveColorKeys);
+                TintColorPicker.Color, _tintStrength, ActiveColorKeys, KeyMode);
         }
         catch
         {

@@ -36,6 +36,7 @@ public sealed class EffectSession : IDisposable
     private Color _tintColor;
     private int _tintStrength;
     private ColorKeyRule[] _keys = [];
+    private ColorKeyMode _keyMode;
     private ColorKeyEffects? _keyEffects;
     private int _pending;
     private int _generation;
@@ -66,7 +67,7 @@ public sealed class EffectSession : IDisposable
             [new ColorKeyRule(keyColor, keyRange, keyStrength)]);
 
     internal void Update(nint hwnd, bool invert, bool grayscale, int opacity, bool hidden, bool topmost,
-        Color tintColor, int tintStrength, ColorKeyRule[] keys)
+        Color tintColor, int tintStrength, ColorKeyRule[] keys, ColorKeyMode keyMode = ColorKeyMode.HideSelected)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_dispatcher.HasThreadAccess) throw new InvalidOperationException("颜色效果必须在界面线程更新。");
@@ -75,9 +76,9 @@ public sealed class EffectSession : IDisposable
         foreach (var key in keys)
             if (key.Range is < 0 or > 100 || key.Strength is < 0 or > 100)
                 throw new ArgumentOutOfRangeException(nameof(keys), "颜色范围和过滤强度必须在 0 到 100 之间。");
-        var active = keys.Where(key => key.Strength > 0).ToArray();
+        var active = keys.Where(key => key.IsActiveIn(keyMode)).ToArray();
         if (hwnd == 0 || (!invert && !grayscale && tintStrength == 0 && active.Length == 0)) { Stop(); return; }
-        bool keysChanged = !_keys.AsSpan().SequenceEqual(active);
+        bool keysChanged = !_keys.AsSpan().SequenceEqual(active) || (active.Length > 0 && _keyMode != keyMode);
         bool changed = _invert != invert || _grayscale != grayscale || _opacity != opacity ||
             _tintStrength != tintStrength || (tintStrength > 0 && !_tintColor.Equals(tintColor)) ||
             keysChanged || (_hidden && !hidden);
@@ -92,6 +93,7 @@ public sealed class EffectSession : IDisposable
         _tintColor = tintColor;
         if (keysChanged) ClearKeyEffects();
         _keys = active;
+        _keyMode = keyMode;
         if (restart) Start(hwnd);
         else if (changed)
         {
@@ -196,7 +198,7 @@ public sealed class EffectSession : IDisposable
         ICanvasImage image = _sourceCopy;
         // 所有规则先匹配原图，再叠加基础页的反色、灰度与染色。
         if (_keys.Length > 0)
-            image = (_keyEffects ??= new ColorKeyEffects(_sourceCopy, _keys)).Output;
+            image = (_keyEffects ??= new ColorKeyEffects(_sourceCopy, _keys, _keyMode)).Output;
         using var invert = _invert ? new InvertEffect { Source = image } : null;
         if (invert is not null) image = invert;
         using var grayscale = _grayscale ? new GrayscaleEffect { Source = image } : null;

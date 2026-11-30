@@ -4,7 +4,13 @@ using Windows.UI;
 
 namespace WindowPilot;
 
-internal readonly record struct ColorKeyRule(Color Color, int Range, int Strength);
+internal enum ColorKeyMode { HideSelected, KeepSelected }
+
+internal readonly record struct ColorKeyRule(Color Color, int Range, int Strength)
+{
+    // 保留模式下，全为 0% 的非空列表表示整幅透明，空列表表示关闭效果。
+    internal bool IsActiveIn(ColorKeyMode mode) => Strength > 0 || mode == ColorKeyMode.KeepSelected;
+}
 
 /// <summary>GPU effects shared by successive frames of the same capture surface.</summary>
 internal sealed class ColorKeyEffects : IDisposable
@@ -12,11 +18,11 @@ internal sealed class ColorKeyEffects : IDisposable
     private readonly List<ICanvasImage> _nodes = [];
     internal ICanvasImage Output { get; }
 
-    internal ColorKeyEffects(ICanvasImage source, ColorKeyRule[] rules)
+    internal ColorKeyEffects(ICanvasImage source, ColorKeyRule[] rules, ColorKeyMode mode = ColorKeyMode.HideSelected)
     {
         try
         {
-            if (rules.Length == 1)
+            if (rules.Length == 1 && mode == ColorKeyMode.HideSelected)
             {
                 var rule = rules[0];
                 var keyed = Own(EffectSession.CreateColorKeyEffect(source, rule.Color, rule.Range));
@@ -39,7 +45,7 @@ internal sealed class ColorKeyEffects : IDisposable
             var coverage = Own(new CompositeEffect { Mode = CanvasComposite.SourceOver });
             coverage.Sources.Add(Own(new ColorSourceEffect { Color = Color.FromArgb(255, 255, 255, 255) }));
             // 白色保留原图。先画弱规则，再由较强规则覆盖命中区域，重叠处只取最高强度。
-            foreach (var rule in rules.OrderBy(rule => rule.Strength))
+            foreach (var rule in rules.Where(rule => rule.Strength > 0).OrderBy(rule => rule.Strength))
             {
                 var match = Own(EffectSession.CreateColorKeyEffect(opaque, rule.Color, rule.Range));
                 match.InvertAlpha = true;
@@ -50,9 +56,14 @@ internal sealed class ColorKeyEffects : IDisposable
                     ColorMatrix = new Matrix5x4 { M44 = 1, M51 = retained, M52 = retained, M53 = retained }
                 }));
             }
+            // 在所有颜色合并后反转遮罩，这样选蓝色和橙色会同时保留两种颜色。
+            // 只反转遮罩数值，再乘回原图 alpha，原本透明的边缘仍然透明。
             var mask = Own(new ColorMatrixEffect
             {
-                Source = coverage, ColorMatrix = new Matrix5x4 { M14 = 1 }
+                Source = coverage,
+                ColorMatrix = mode == ColorKeyMode.KeepSelected
+                    ? new Matrix5x4 { M14 = -1, M54 = 1 }
+                    : new Matrix5x4 { M14 = 1 }
             });
             Output = Own(new AlphaMaskEffect { Source = source, AlphaMask = mask });
         }

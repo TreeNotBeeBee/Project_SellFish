@@ -82,7 +82,6 @@ if len(sys.argv) > 1 and sys.argv[1] == "--target":
     raise SystemExit
 
 from mini_toolbar_smoke import choose_item, controller, desktop, field, tab, visible_ids
-from pywinauto import keyboard
 import win32process
 from tint_ui_smoke import screen_rgb
 from ui_smoke import wait
@@ -111,12 +110,14 @@ def test(exe, profile, title, capture=None):
         tab(panel, "AdvancedTab")
         enabled = field(panel, "KeyEnabled")
         dropper = field(panel, "KeyEyedropper")
-        assert not enabled.is_enabled() and not dropper.is_enabled()
+        keep = field(panel, "KeyKeepSelected")
+        assert not enabled.is_enabled() and not dropper.is_enabled() and not keep.is_enabled()
         tab(panel, "BasicTab")
         choose_item(panel, field(panel, "TargetBox"), title + " ")
         tab(panel, "AdvancedTab")
         wait(dropper.is_enabled, "bound target enables screen color picking")
         assert not enabled.is_enabled() and not any(i.startswith("KeyRow.") for i in visible_ids(panel))
+        assert keep.is_enabled() and keep.get_toggle_state() == 0
 
         inverted = screen_rgb(gui.ClientToScreen(palette, (12, 14)), palette) == tuple(255 - c for c in BLUE)
         def source_point(index):
@@ -128,8 +129,12 @@ def test(exe, profile, title, capture=None):
             return all(abs(a - b) <= 3 for a, b in zip(actual, expected))
 
         def click_dropper(label):
-            p = dropper.rectangle().mid_point()
-            checked_click((p.x, p.y), panel.handle)
+            if label == "完成取色":
+                dropper.iface_invoke.Invoke()
+            else:
+                # Ending by physical click also verifies that the hook lets panel input through.
+                p = dropper.rectangle().mid_point()
+                checked_click((p.x, p.y), panel.handle)
             wait(lambda: dropper.window_text() == label, "eyedropper " + label)
 
         def row(number, name):
@@ -147,6 +152,12 @@ def test(exe, profile, title, capture=None):
             escape()
             wait(lambda: dropper.window_text() == "吸管添加", "Esc finishes picking")
 
+        keep.iface_toggle.Toggle()
+        wait(lambda: "添加前显示原窗口" in field(panel, "AdvancedHint").window_text() and
+             looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "empty keep selection preserves the original")
+        keep.iface_toggle.Toggle()
+        wait(lambda: "用吸管连续" in field(panel, "AdvancedHint").window_text(), "switch empty list back to normal")
+        panel.set_focus()
         click_dropper("完成取色")
         pick_done()
         assert not rows()
@@ -171,15 +182,35 @@ def test(exe, profile, title, capture=None):
         mixed = tuple(a * .55 + b * .45 for a, b in zip(AMBER, CHECKER[1]))
         wait(lambda: looks_like(250, 30, mixed) and looks_like(12, 12, CHECKER[0]), "independent amber strength")
         if capture:
-            capture(panel.handle, "rules")
             capture(target, "after-multiple")
+        keep.iface_toggle.Toggle()
+        kept_amber = tuple(a * .45 + b * .55 for a, b in zip(AMBER, CHECKER[1]))
+        wait(lambda: (looks_like(12, 12, BLUE) and looks_like(30, 116, NEAR_BLUE) and
+                      looks_like(250, 30, kept_amber) and looks_like(148, 84, CHECKER[1])),
+             "keep the union of both colors at independent strengths and make the sail transparent")
+        assert field(panel, "KeyStrengthHeading").window_text() == "保留强度 (%)"
+        assert "保留强度" in row(2, "Strength").element_info.name
+        if capture:
+            capture(panel.handle, "rules")
+        tab(panel, "BasicTab")
+        hidden = field(panel, "HiddenBox")
+        hidden.iface_toggle.Toggle()
+        wait(lambda: not gui.IsWindowVisible(target), "hide target with keep mode active")
+        hidden.iface_toggle.Toggle()
+        wait(lambda: gui.IsWindowVisible(target) and looks_like(148, 84, CHECKER[1]) and looks_like(250, 30, kept_amber),
+             "show target with its previous kept colors")
+        tab(panel, "AdvancedTab")
         click_dropper("完成取色")
-        wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "show unfiltered colors for another sample")
+        wait(lambda: looks_like(250, 30, AMBER) and looks_like(148, 84, (244, 239, 216)),
+             "show the full original for another sample in keep mode")
         pick(1)
         pick_done()
+        wait(lambda: looks_like(148, 84, CHECKER[1]) and looks_like(250, 30, kept_amber), "resume keep mode after eyedropper")
         assert len(rows()) == 2 and row(2, "Strength").get_value() == "45"
         enabled.iface_toggle.Toggle()
         wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, AMBER), "master switch pauses all rules")
+        keep.iface_toggle.Toggle()
+        assert enabled.get_toggle_state() == 0 and looks_like(12, 12, BLUE)
         enabled.iface_toggle.Toggle()
         wait(lambda: looks_like(12, 12, CHECKER[0]) and looks_like(250, 30, mixed), "master switch restores rules")
         row(2, "Strength").set_edit_text("0")
@@ -203,13 +234,18 @@ def test(exe, profile, title, capture=None):
 
         def palette_color(button, rgb):
             button.iface_invoke.Invoke()
-            wait(lambda: popup_control("HexTextBox"), "color palette opens")
+            wait(lambda: popup_control("HexTextBox") and popup_control("KeyPaletteConfirm"), "color palette opens")
             hex_box = popup_control("HexTextBox")
             hex_box.set_focus()
             hex_box.set_edit_text(rgb)
             assert win32process.GetWindowThreadProcessId(gui.GetForegroundWindow())[1] == pid
-            keyboard.send_keys("{TAB}")
-            popup_control("KeyPaletteConfirm").iface_invoke.Invoke()
+            # Clicking the real confirmation button commits the hex field through focus loss.
+            # Tabbing past the field can instead dismiss a flyout in its own popup HWND.
+            confirm = popup_control("KeyPaletteConfirm").rectangle().mid_point()
+            point = (confirm.x, confirm.y)
+            root = gui.GetAncestor(gui.WindowFromPoint(point), 2)
+            assert win32process.GetWindowThreadProcessId(root)[1] == pid
+            checked_click(point, root)
             wait(lambda: popup_control("HexTextBox") is None, "color confirmed")
 
         panel.set_focus()
@@ -222,6 +258,22 @@ def test(exe, profile, title, capture=None):
         palette_color(row(3, "Color"), "#FBAF4A")
         wait(lambda: looks_like(12, 12, BLUE) and looks_like(250, 30, CHECKER[1]), "editing swatch preserves row identity")
         assert row(3, "Range").get_value() == "15"
+        row(3, "Range").set_edit_text("0")
+        keep.iface_toggle.Toggle()
+        wait(lambda: (looks_like(12, 12, CHECKER[0]) and looks_like(30, 116, CHECKER[1]) and
+                      looks_like(250, 30, AMBER) and looks_like(148, 84, CHECKER[1]) and looks_like(156, 84, CHECKER[1])),
+             "only the selected amber square remains")
+        if capture:
+            capture(target, "keep-amber")
+        row(3, "Strength").set_edit_text("0")
+        wait(lambda: looks_like(250, 30, CHECKER[1]) and looks_like(12, 12, CHECKER[0]),
+             "a zero retention rule leaves the entire image transparent")
+        row(3, "Delete").iface_invoke.Invoke()
+        wait(lambda: not enabled.is_enabled() and looks_like(250, 30, AMBER) and looks_like(12, 12, BLUE),
+             "deleting the last kept color restores the whole original")
+        assert keep.get_toggle_state() == 1
+        palette_color(field(panel, "KeyPaletteAdd"), "#FBAF4A")
+        wait(lambda: looks_like(12, 12, CHECKER[0]) and looks_like(250, 30, AMBER), "first new color uses selected mode")
         click_dropper("完成取色")
         tab(panel, "BasicTab")
         choose_item(panel, field(panel, "TargetBox"), "释放")
@@ -231,7 +283,7 @@ def test(exe, profile, title, capture=None):
         tab(panel, "BasicTab")
         choose_item(panel, field(panel, "TargetBox"), title + " ")
         tab(panel, "AdvancedTab")
-        assert dropper.is_enabled() and not rows() and not enabled.is_enabled()
+        assert dropper.is_enabled() and not rows() and not enabled.is_enabled() and keep.get_toggle_state() == 0
         click_dropper("完成取色")
         for i in range(len(PALETTE)):
             pick(i)
@@ -240,6 +292,10 @@ def test(exe, profile, title, capture=None):
         wait(lambda: (looks_like(12, 12, CHECKER[0]) and looks_like(30, 116, CHECKER[1]) and
                       looks_like(250, 30, CHECKER[1]) and looks_like(148, 84, (244, 239, 216))),
              "eight-rule GPU mask keeps the unselected sail intact")
+        keep.iface_toggle.Toggle()
+        wait(lambda: (looks_like(12, 12, BLUE) and looks_like(30, 116, NEAR_BLUE) and
+                      looks_like(250, 30, AMBER) and looks_like(148, 84, CHECKER[1])),
+             "reverse the same eight-color selection without losing its rules")
         scroll = field(panel, "KeyScroll").iface_scroll
         assert scroll.CurrentVerticallyScrollable
         scroll.SetScrollPercent(-1, 100)

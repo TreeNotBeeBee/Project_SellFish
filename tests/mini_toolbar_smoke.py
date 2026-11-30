@@ -168,7 +168,7 @@ def check_pages(panel, profile):
     assert max(box.bottom for box in checks) <= opacity.top
     tab(panel, "AdvancedTab")
     ids = visible_ids(panel)
-    assert {"KeyEnabled", "KeyPaletteAdd", "KeyEyedropper", "AdvancedHint"} <= ids
+    assert {"KeyEnabled", "KeyKeepSelected", "KeyPaletteAdd", "KeyEyedropper", "AdvancedHint"} <= ids
     assert not any(i.startswith("KeyRow.") for i in ids)
     assert ids.isdisjoint(recorders | settings | {"PickControl", "PickRegion", "DetachedRows"}), ids
     tab(panel, "ShortcutsTab")

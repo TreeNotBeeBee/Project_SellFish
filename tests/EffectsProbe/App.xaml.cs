@@ -183,7 +183,9 @@ public partial class App : Application
                 "tintRestoredOriginal", "tintAlphaMask", "keyExact", "keyLiveBackdrop", "keyPartial",
                 "keyRange", "keyStacked", "keyDisabled", "keySourceAlpha", "keyCustomRgb", "keyNeutralRgb",
                 "multiKeySeparate", "multiKeyRemoved", "multiKeyOverlap", "multiKeyReordered",
-                "multiKeyZero", "multiKeySourceAlpha", "multiKeyStacked", "multiKeyResize", "multiKeyCleared"
+                "multiKeyZero", "multiKeySourceAlpha", "multiKeyStacked", "multiKeyResize", "multiKeyCleared",
+                "keepSingle", "keepUnion", "keepModeOnly", "keepRepaint", "keepOverlap", "keepReordered",
+                "keepAllZero", "keepEmpty", "keepStacked", "keepSourceAlpha"
             ];
             result["success"] = !result.ContainsKey("rendererFailure") && Convert.ToInt64(result["invertFrames"]) > 0
                 && checks.All(check => (bool)result[check]);
@@ -317,6 +319,18 @@ public partial class App : Application
         result["multiKeySourceAlpha"] = BitConverter.ToUInt32(actual, 0) == 0 &&
             MatchesPixel(BitConverter.ToUInt32(actual, 4), 0x40400000, 1);
 
+        // A transparent black pixel must stay transparent even when black is selected.
+        using var kept = new ColorKeyEffects(source, [new(Color.FromArgb(255, 255, 0, 0), 0, 25),
+            new(Color.FromArgb(255, 0, 0, 0), 0, 100)], ColorKeyMode.KeepSelected);
+        using (var drawing = output.CreateDrawingSession())
+        {
+            drawing.Clear(Color.FromArgb(0, 0, 0, 0));
+            drawing.DrawImage(kept.Output);
+        }
+        actual = output.GetPixelBytes();
+        result["keepSourceAlpha"] = BitConverter.ToUInt32(actual, 0) == 0 &&
+            MatchesPixel(BitConverter.ToUInt32(actual, 4), 0x20200000, 1);
+
         // Distinguish luminosity as well as hue. An exact white key must keep black and gray.
         uint[] swatches = [0xFF3486DE, 0xFF3486DD, 0xFF000000, 0xFF808080, 0xFFFFFFFF];
         using var palette = CanvasBitmap.CreateFromBytes(device, swatches.SelectMany(BitConverter.GetBytes).ToArray(),
@@ -404,6 +418,28 @@ public partial class App : Application
         await Check("multiKeyZero", 0xFF0000FF, 0xFFBFBFFF, 0xFFFF0000);
         SetKeys();
         result["multiKeyCleared"] = !effects.IsRunning && effects.OverlayHandle == 0;
+        void Keep(params ColorKeyRule[] keys) => effects.Update(_target, false, false, 100, false, false,
+            default, 0, keys, ColorKeyMode.KeepSelected);
+        var blueRule = new ColorKeyRule(blue, 0, 100);
+        var redRule = new ColorKeyRule(red, 0, 25);
+        Keep(blueRule);
+        await Check("keepSingle", 0xFF0000FF, 0xFFFFFFFF, 0xFFFFFFFF);
+        Keep(blueRule, redRule);
+        await Check("keepUnion", 0xFF0000FF, 0xFFFFFFFF, 0xFFFFBFBF);
+        long beforeSwitch = effects.RenderedFrames;
+        SetKeys(blueRule, redRule);
+        result["keepRepaint"] = effects.RenderedFrames > beforeSwitch;
+        await Check("keepModeOnly", 0xFFFFFFFF, 0xFF0000FE, 0xFFFF4040);
+        effects.Update(_target, true, true, 50, false, false, yellow, 100, [blueRule, redRule], ColorKeyMode.KeepSelected);
+        await Check("keepStacked", 0xFFFFFF80, 0xFFFFFFFF, 0xFFFFFFDF);
+        Keep(broad, exact);
+        await Check("keepOverlap", 0xFF8080FF, 0xFF4040FE, 0xFFFFFFFF);
+        Keep(exact, broad);
+        await Check("keepReordered", 0xFF8080FF, 0xFF4040FE, 0xFFFFFFFF);
+        Keep(blueRule with { Strength = 0 });
+        await Check("keepAllZero", 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
+        Keep();
+        result["keepEmpty"] = !effects.IsRunning && effects.OverlayHandle == 0;
         effects.Update(_target, false, false, 100, false, false, keyColor: blue, keyStrength: 0);
         SetLayeredWindowAttributes(_target, 0, 255, 2);
         await Check("keyDisabled", 0xFF0000FF, 0xFF0000FE, 0xFFFF0000);

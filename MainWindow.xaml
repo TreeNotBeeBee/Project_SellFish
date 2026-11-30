@@ -184,8 +184,7 @@
                                  ToolTipService.ToolTip="0 只匹配该颜色，调大可包含近似色"/>
                         <TextBox x:Name="StrengthBox" Grid.Column="2" MaxLength="3" InputScope="Number"
                                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Padding="4,2"
-                                 MinHeight="28" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
-                                 ToolTipService.ToolTip="0 保留原色，100 使匹配处完全透明"/>
+                                 MinHeight="28" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
                         <Button x:Name="DeleteButton" Grid.Column="3" HorizontalAlignment="Center" Width="30"
                                 MinWidth="0" MinHeight="28" Padding="0" ToolTipService.ToolTip="删除这个颜色">
                             <FontIcon Glyph="&#xE74D;" FontSize="14"/>
@@ -202,6 +201,9 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <CheckBox x:Name="KeyEnabled" Content="启用颜色过滤" Style="{StaticResource PanelCheckBox}"
                           AutomationProperties.AutomationId="KeyEnabled" Click="ToggleColorKey"/>
+                <CheckBox x:Name="KeyKeepSelected" Content="只保留选中颜色" Style="{StaticResource PanelCheckBox}"
+                          AutomationProperties.AutomationId="KeyKeepSelected" Click="ChangeColorKeyMode"
+                          ToolTipService.ToolTip="显示列表中匹配的颜色，其余区域透明"/>
                 <Button x:Name="KeyEyedropper" Click="PickScreenColor" AutomationProperties.AutomationId="KeyEyedropper"
                         ToolTipService.ToolTip="连续点击屏幕添加颜色，按 Esc 或再次点击此按钮完成">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -226,7 +228,8 @@
             <Grid x:Name="KeyColumns" Grid.Row="1" ColumnDefinitions="*,96,96,38" ColumnSpacing="6" Margin="0,0,12,0">
                 <TextBlock Text="颜色" Style="{StaticResource FieldLabel}" Margin="6,0,0,0"/>
                 <TextBlock Grid.Column="1" Text="范围 (%)" HorizontalAlignment="Center" Style="{StaticResource FieldLabel}"/>
-                <TextBlock Grid.Column="2" Text="强度 (%)" HorizontalAlignment="Center" Style="{StaticResource FieldLabel}"/>
+                <TextBlock x:Name="KeyStrengthHeading" Grid.Column="2" Text="过滤强度 (%)" HorizontalAlignment="Center"
+                           Style="{StaticResource FieldLabel}" AutomationProperties.AutomationId="KeyStrengthHeading"/>
             </Grid>
             <ScrollViewer x:Name="KeyScroll" Grid.Row="2" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
                           AutomationProperties.AutomationId="KeyScroll" AutomationProperties.Name="颜色列表">
