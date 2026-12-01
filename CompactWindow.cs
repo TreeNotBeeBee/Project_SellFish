@@ -18,7 +18,7 @@ internal sealed class CompactWindow : IDisposable
     private const int ContentWidth = 536;
     private const int ContentHeight = 264;
     private const int FeedbackHeight = 40;
-    private const nuint WorkAreaSubclass = 0x5741;
+    private const nuint PanelSubclass = 0x5741;
     private const uint PositionOnlyFlags = 0x0004 | 0x0010 | 0x0200; // NOZORDER | NOACTIVATE | NOOWNERZORDER
 
     private readonly Window _window;
@@ -38,7 +38,8 @@ internal sealed class CompactWindow : IDisposable
     private readonly MenuFlyout _menu = new();
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _dragTimer;
-    private readonly SubclassProc _workAreaProc;
+    private readonly SubclassProc _panelProc;
+    private readonly PanelImeNotifications? _imeNotifications;
     private readonly long _statusToken;
     private bool _disposed;
     private bool _sizeQueued;
@@ -77,6 +78,11 @@ internal sealed class CompactWindow : IDisposable
         _dragTimer.Interval = TimeSpan.FromMilliseconds(16);
         _dragTimer.Tick += OnDragTick;
 
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            _imeNotifications = new PanelImeNotifications(_hwnd);
+        // 创建无边框面板时就会调整窗口位置，需要先监听原生消息。
+        _panelProc = OnPanelMessage;
+        SetWindowSubclass(_hwnd, _panelProc, PanelSubclass, 0);
         if (window.AppWindow.Presenter is OverlappedPresenter presenter)
         {
             // 所有样式共用同一个无边框 HWND，切换工具栏时只改变 XAML，不重建原生焦点区域。
@@ -89,9 +95,6 @@ internal sealed class CompactWindow : IDisposable
         SizeWindow();
         if (WorkAreaBounds.ForWindow(_hwnd) is { } area) CenterIn(area);
         window.AppWindow.Changed += OnAppWindowChanged;
-        _workAreaProc = OnWorkAreaMessage;
-        // 即使系统拒绝安装消息监听，拖动和展开时仍会直接读取最新工作区。
-        SetWindowSubclass(_hwnd, _workAreaProc, WorkAreaSubclass, 0);
 
         _collapse.Click += ToggleMode;
         _imeBar.Expand.Click += ToggleMode;
@@ -147,8 +150,9 @@ internal sealed class CompactWindow : IDisposable
         SetForegroundWindow(_hwnd);
     }
 
-    private nint OnWorkAreaMessage(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint data)
+    private nint OnPanelMessage(nint hwnd, uint message, nuint wp, nint lp, nuint id, nuint data)
     {
+        _imeNotifications?.BeforeWindowMessage(message, wp);
         // 任务栏移动/改高会广播 WM_SETTINGCHANGE，断开显示器或改变分辨率会广播 WM_DISPLAYCHANGE。
         if (message is 0x001A or 0x007E) QueueSizeWindow();
         return DefSubclassProc(hwnd, message, wp, lp);
@@ -425,7 +429,7 @@ internal sealed class CompactWindow : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        RemoveWindowSubclass(_hwnd, _workAreaProc, WorkAreaSubclass);
+        RemoveWindowSubclass(_hwnd, _panelProc, PanelSubclass);
         _window.AppWindow.Changed -= OnAppWindowChanged;
         EndDrag();
         _dragTimer.Tick -= OnDragTick;

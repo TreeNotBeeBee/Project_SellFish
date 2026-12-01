@@ -44,6 +44,8 @@
 
 吸管读取屏幕当前显示的像素。连续取色期间会暂时停用这组颜色过滤，便于从目标本身取色。过滤按目标原图匹配，再叠加反色、灰度、基础页的颜色滤镜和窗口不透明度。开启这些基础效果时，可以先取色再开效果，或在色盘中输入原色。鼠标能否穿过窗口由基础页的 **页面穿透** 控制。
 
+1.4.3 修复了 Windows 10 上使用豆包输入法时，快速切换分页或反复使用吸管可能导致面板空白、闪退的问题。
+
 ### 工具窗口置顶
 
 **设置 → sell fish 始终置顶** 同时控制主面板和迷你工具栏，重启后仍生效。**基础 → 始终置顶** 单独控制绑定的目标。收起再展开面板会回到刚才的分页。
@@ -91,10 +93,13 @@ python -X utf8 tests/window_picker_smoke.py "dist/WindowPilot-win-x64/sell fish.
 python -X utf8 tests/tint_ui_smoke.py "dist/WindowPilot-win-x64/sell fish.exe"
 python -X utf8 tests/shortcut_smoke.py "dist/WindowPilot-win-x64/sell fish.exe"
 python -X utf8 tests/advanced_ui_smoke.py "dist/WindowPilot-win-x64/sell fish.exe"
+python -X utf8 tests/picker_lifecycle_smoke.py "dist/WindowPilot-win-x64/sell fish.exe" --cycles 64
 python -X utf8 tests/mini_toolbar_smoke.py "dist/WindowPilot-win-x64/sell fish.exe" --drag
 python -X utf8 tests/work_area_smoke.py "dist/WindowPilot-win-x64/sell fish.exe"
 python -X utf8 tests/tray_smoke.py "dist/WindowPilot-win-x64/sell fish.exe" --shell-click
 ```
+
+在启用豆包输入法的 Windows 10 上，可为 `picker_lifecycle_smoke.py` 添加 `--require-ime`。测试会确认实际触发了该输入法的通知窗口，并检查切页、取色、键盘输入和退出还原。
 
 ## 维护
 
@@ -104,6 +109,7 @@ python -X utf8 tests/tray_smoke.py "dist/WindowPilot-win-x64/sell fish.exe" --sh
 | WindowService.cs | 枚举、核验及操作真实目标窗口，保存原始状态并执行恢复 |
 | GlobalShortcut.cs | 隐藏、穿透和不透明度增减快捷键的录入、清除、冲突检查、系统注册及保存 |
 | CompactWindow.cs / MiniToolbar.cs / ImeToolbar.xaml | 面板收起与展开、拖动、两种工具栏外观、按钮状态同步 |
+| PanelImeNotifications.cs | 处理 Windows 10 上豆包输入法通知窗口与 WinUI 面板的兼容问题 |
 | MiniToolbarSettings.cs | 工具栏样式、已勾选功能的顺序、旧版配置迁移 |
 | WorkAreaBounds.cs | 读取各显示器的可用区域，计算面板可以移动到的边界 |
 | NotificationAreaIcon.cs | 显示鱼篓托盘图标、响应找回面板操作、在资源管理器重启后重新注册图标 |
