@@ -4,7 +4,16 @@
 
 从下拉框选定一个窗口后，可以隐藏窗口和它的任务栏按钮、置顶、调节不透明度、反色、灰度或让鼠标穿透。切换到别的应用后，操作仍作用于原来的窗口。
 
-## 使用
+## 选择版本
+
+| 版本 | 界面和功能 | 下载与说明 |
+| --- | --- | --- |
+| **1.2.0 正式版**（`main`） | 单页控制面板、隐藏、置顶、穿透、透明度和迷你工具栏 | [下载正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0) · 本页下方的使用说明 |
+| **1.4.3 预览版** | 四个分页、连续吸管、多色过滤与反向选择、托盘找回，以及 Windows 10 切页闪退修复 | [下载预览版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.3-preview.4) · [预览版使用说明](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/README.md) |
+
+当前开发文档随预览版源码维护。[AI 协作与开发规范](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/AGENTS.md) · [软件架构](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/ARCHITECTURE.md) · [功能需求](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/REQUIREMENTS.md) · [重大决策](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/DECISIONS.md) · [进度与待办](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/PROGRESS.md)
+
+## 使用 1.2.0 正式版
 
 从 [GitHub Releases](https://github.com/TreeNotBeeBee/Project_SellFish/releases) 下载 Windows x64 压缩包。解压整个文件夹后运行 **sell fish.exe**。升级前先退出旧版，让它恢复已绑定的窗口。新版沿用原来的主题和快捷键设置。
 
