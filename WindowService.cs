@@ -45,6 +45,8 @@ public sealed class WindowService : IDisposable
 
     public string? RecoveryWarning { get; private set; }
     public WindowTarget? Target => _snapshot?.Target;
+    // 每次绑定都有独立标记，即使释放后再次选择同一个 HWND 也只接受本次绑定的输入。
+    internal string? BindingMarker => _snapshot?.Marker;
     public bool IsAlive() => _snapshot != null && SnapshotAlive(_snapshot);
     public bool IsHidden => IsAlive() && !Native.IsWindowVisible(Target!.Handle);
     public bool IsTopmost => IsAlive() && (ReadStyle(Target!.Handle) & WsExTopmost) != 0;

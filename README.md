@@ -4,7 +4,14 @@
 
 ## 下载与第一次使用
 
-本页对应 **1.4.3 预览版**。下载 `sell-fish-1.4.3-x64.zip`，完整解压后运行 `sell fish.exe`。程序包自带运行组件。升级时先从旧面板点 **×** 退出，让它恢复目标窗口，再启动新版。快捷键、主题和工具栏设置会自动沿用。[下载 Windows x64 预览版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.3-preview.4) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
+**1.5.0 预览版提供两种下载。** 日常使用选便携版，修改或自行构建程序选源码版。
+
+| 下载 | 使用方式 |
+| --- | --- |
+| [Windows x64 便携版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-portable-win-x64.zip) | 完整解压到一个文件夹，双击 `sell fish.exe`。包内含 .NET 和 Windows App SDK 运行组件。 |
+| [源码版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-source.zip) | 解压，准备与 `global.json` 匹配的 .NET SDK，在源码目录运行 `.\build.ps1`。首次构建需联网还原依赖。 |
+
+升级时先点旧面板的 **×**，让它恢复目标窗口，再打开新版。快捷键、主题和工具栏设置会自动沿用。两个压缩包各有 SHA-256 校验文件。[1.5.0 发行页](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.5.0-preview.1) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
 
 1. 在 **基础** 页打开窗口下拉框，或点 **点击选择** 后单击目标窗口。点在按钮或输入框上也能选中所属窗口，这次点击只用于选择。按 **Esc** 可取消。面板会排除 sell fish 自身。
 2. 勾选 **隐藏**，目标窗口与它的运行任务栏按钮一起消失。再按默认的 **Ctrl + Shift + H** 即可找回。勾选 **始终置顶** 可以把目标留在其他普通窗口上方。
@@ -23,7 +30,10 @@
 
 **不透明度与染色。** 百分比接受 0 至 100 的整数。输入后稍停、按 Enter 或移开焦点即可生效。不透明度为 0 时完全透明，100 时全不透明。点「滤镜」旁的色块打开色盘，右侧输入染色强度，0% 关闭染色，100% 填满所选颜色。反色、灰度、染色和窗口不透明度可叠加。新绑定从染色强度 0% 开始。
 
-**键盘与鼠标。** 页面穿透让点击落到下方窗口，默认用 **Ctrl + Shift + P** 切换。增加和减少不透明度默认未绑定，每次调整 **10 个百分点**。在「快捷键」页点击录入框，按下并松开新键即可保存。可单独录入左、右 Ctrl 或 Alt 等修饰键，单键在松开时触发。点旁边的 **⌫** 或在录入时单按 **Backspace** 可清除该项，**Esc** 取消录入。
+**快捷键。** 页面穿透默认用 **Ctrl + Shift + P** 切换。增加和减少不透明度默认留空，每次调整 **10 个百分点**。在「快捷键」页点一下对应的框，接下来可以按下并松开键盘组合，也可以点击想用的鼠标键或向希望的方向滚动。录入后自动保存。录入时按 **Backspace** 清除该项，按 **Esc** 保留原设置。
+
+- 可录入鼠标左键、右键、按下滚轮的中键、上下滚轮，以及设备提供的侧键 1 / 2 和左右滚轮。鼠标输入可以搭配左右可区分的 Ctrl、Alt、Shift、Win，例如用 **右 Ctrl + 滚轮向上** 增加不透明度。键盘也可以单独录入左 Ctrl、右 Alt 等修饰键，松开时触发。
+- 绑定目标后，鼠标指向面板外时快捷键生效。单独绑定左键或右键会同时保留原应用的普通单击，按住拖动不会触发快捷键。已分配的中键、侧键、滚轮或带修饰键的点击由 sell fish 接收。点选窗口和吸管取色期间，点击用于当前的点选操作。
 
 ### 多色过滤与反向选择
 
@@ -58,13 +68,13 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装与 `global.json` 匹配的 .NET SDK。要重建已发布的 1.4.3，使用 `v1.4.3-preview.4` 标签的源码。要参与后续开发，使用 `feature/native-control-detachment` 分支。在源码根目录运行下面的构建脚本。
+在 Windows x64 上安装与 `global.json` 匹配的 .NET SDK。重建本版可下载上面的源码包，或检出 `v1.5.0-preview.1` 标签。后续开发使用 `feature/native-control-detachment` 分支。在源码根目录运行下面的构建脚本。
 
 ```powershell
 .\build.ps1
 ```
 
-输出为 `dist\WindowPilot-win-x64\sell fish.exe`。首次构建需从 NuGet 还原依赖。`.\pack.ps1` 生成程序压缩包，`.\pack-source.ps1` 生成源码包，两个包都附有 SHA-256 校验文件。[随包第三方声明](THIRD-PARTY-NOTICES.md)
+输出为 `dist\WindowPilot-win-x64\sell fish.exe`。首次构建需从 NuGet 还原依赖。运行 `.\pack-release.ps1` 可在 `dist` 一次生成带版本号的 Windows x64 便携包、源码包和各自的 SHA-256 校验文件。[随包第三方声明](THIRD-PARTY-NOTICES.md)
 
 ## 项目文档
 

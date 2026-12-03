@@ -83,10 +83,11 @@ public sealed partial class MainWindow : Window
         try
         {
             _shortcuts = new ShortcutEditor(WindowNative.GetWindowHandle(this),
-                (HideShortcutBox, HideShortcutClear, () => Run(SwitchVisibility)),
-                (ThroughShortcutBox, ThroughShortcutClear, () => Run(SwitchThrough)),
-                (OpacityUpShortcutBox, OpacityUpShortcutClear, () => Run(() => StepOpacity(OpacityStep))),
-                (OpacityDownShortcutBox, OpacityDownShortcutClear, () => Run(() => StepOpacity(-OpacityStep))),
+                (HideShortcutBox, HiddenBox, () => Run(SwitchVisibility)),
+                (ThroughShortcutBox, ClickThroughBox, () => Run(SwitchThrough)),
+                (OpacityUpShortcutBox, OpacityInput, () => Run(() => StepOpacity(OpacityStep))),
+                (OpacityDownShortcutBox, OpacityInput, () => Run(() => StepOpacity(-OpacityStep))),
+                () => _ready && _windowPicking == null && _colorPicking == null ? _windows.BindingMarker : null,
                 Status);
         }
         catch (Exception ex) { Status(ex.Message); }

@@ -13,7 +13,7 @@ import win32api
 import win32con
 import win32gui
 
-from ui_smoke import alpha, choose, desktop, u, wait, write_setting
+from ui_smoke import alpha, desktop, u, wait, write_setting
 
 
 LCTRL, RCTRL, RALT = 0xA2, 0xA3, 0xA5
@@ -73,6 +73,10 @@ def run(exe, profile, title):
         spec.wait("visible", timeout=40)
         panel = spec.wrapper_object()
         hwnd = win32gui.FindWindow(None, title)
+        left, top, right, _ = win32api.GetMonitorInfo(win32api.MonitorFromWindow(panel.handle))["Work"]
+        flags = win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE
+        win32gui.SetWindowPos(panel.handle, win32con.HWND_TOPMOST, left + 16, top + 16, 0, 0, flags)
+        win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, right - 300, top + 110, 0, 0, flags)
 
         def field(auto_id):
             return spec.child_window(auto_id=auto_id, found_index=0).wrapper_object()
@@ -110,7 +114,13 @@ def run(exe, profile, title):
             assert win32gui.IsWindowVisible(hwnd) and not through_enabled(), message
             print("PASS", message, flush=True)
 
-        choose(panel, field("TargetBox"), title)
+        # Pick the fixture directly even when the desktop has a long virtualized window list.
+        picker = field("PickWindowButton")
+        picker.iface_invoke.Invoke()
+        wait(lambda: not picker.is_enabled(), "waiting to select target")
+        point = win32gui.ClientToScreen(hwnd, (50, 45))
+        assert win32gui.GetAncestor(win32gui.WindowFromPoint(point), 2) == hwnd
+        mouse.click(coords=point)
         wait(field("HiddenBox").is_enabled, "bound to disposable target")
         field("ShortcutsTab").iface_selection_item.Select()
         assert field("OpacityUpShortcutBox").get_value() == field("OpacityDownShortcutBox").get_value() == ""
@@ -174,6 +184,8 @@ def run(exe, profile, title):
         wait(lambda: not win32gui.IsWindowVisible(hwnd), "opposite-side chord can bind a different action")
         chord(RCTRL, letter)
         wait(lambda: win32gui.IsWindowVisible(hwnd), "right Ctrl chord restores target")
+        chord(LCTRL, letter)
+        wait(lambda: not through_enabled(), "left Ctrl chord restores target input")
 
         record("OpacityUpShortcutBox", increase, LCTRL, initial_hide)
         record("OpacityDownShortcutBox", decrease, LCTRL, initial_through)
@@ -204,7 +216,8 @@ def run(exe, profile, title):
         assert hide.read_bytes() == previous
 
         for stem, path in (("Hide", hide), ("Through", through), ("OpacityUp", increase), ("OpacityDown", decrease)):
-            field(stem + "ShortcutClear").invoke()
+            field(stem + "ShortcutBox").click_input()
+            chord(win32con.VK_BACK)
             wait(lambda: json.loads(path.read_text(encoding="utf-8-sig")) is None and
                  field(stem + "ShortcutBox").get_value() == "", stem + " clear removes saved binding")
         focus(hwnd)

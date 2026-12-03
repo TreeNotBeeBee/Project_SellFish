@@ -2,19 +2,23 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 
 namespace WindowPilot;
 
-internal sealed record Shortcut(uint Modifiers, uint Key, byte Sides = 0)
+internal sealed record Shortcut(uint Modifiers, uint Key, byte Sides = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] MouseInput Mouse = MouseInput.None)
 {
-    internal bool IsTap => SideBit(Key) != 0 && Modifiers == 0 && Sides == 0;
-    internal bool NeedsHook => IsTap || Sides != 0;
-    internal bool IsValid => IsTap || (IsMainKey(Key) && Modifiers <= 15 &&
-        (Sides == 0 || ModifierFamilies(Sides) == Modifiers));
+    internal bool IsTap => Mouse == MouseInput.None && SideBit(Key) != 0 && Modifiers == 0 && Sides == 0;
+    internal bool NeedsMouseHook => IsTap || Mouse != MouseInput.None;
+    internal bool NeedsHook => NeedsMouseHook || Sides != 0;
+    internal bool IsValid => IsTap || ((Mouse == MouseInput.None ? IsMainKey(Key) : Key == 0 && Enum.IsDefined(Mouse))
+        && Modifiers <= 15 && (Sides == 0 || ModifierFamilies(Sides) == Modifiers));
 
     // Previous versions stored the RegisterHotKey family flags only. Sides == 0
     // retains their either-side semantics. The bit order is part of the file format.
@@ -33,7 +37,7 @@ internal sealed record Shortcut(uint Modifiers, uint Key, byte Sides = 0)
         if ((sides & 192) != 0) families |= 8;
         return families;
     }
-    internal bool Overlaps(Shortcut other) => Key == other.Key && Modifiers == other.Modifiers &&
+    internal bool Overlaps(Shortcut other) => Mouse == other.Mouse && Key == other.Key && Modifiers == other.Modifiers &&
         (Sides == 0 || other.Sides == 0 || Sides == other.Sides);
 
     // VK_ESCAPE and VK_TAB stay available for cancel and keyboard navigation. F12 is reserved.
@@ -57,7 +61,14 @@ internal sealed record Shortcut(uint Modifiers, uint Key, byte Sides = 0)
             if ((Modifiers & 4) != 0) parts.Add("Shift");
             if ((Modifiers & 8) != 0) parts.Add("Win");
         }
-        parts.Add(DescribeKey(Key));
+        parts.Add(Mouse switch
+        {
+            MouseInput.Left => "鼠标左键", MouseInput.Right => "鼠标右键", MouseInput.Middle => "鼠标中键",
+            MouseInput.X1 => "鼠标侧键 1", MouseInput.X2 => "鼠标侧键 2",
+            MouseInput.WheelUp => "滚轮向上", MouseInput.WheelDown => "滚轮向下",
+            MouseInput.WheelLeft => "滚轮向左", MouseInput.WheelRight => "滚轮向右",
+            _ => DescribeKey(Key)
+        });
         return string.Join(" + ", parts);
     }
 
@@ -128,16 +139,16 @@ internal sealed class ModifierGesture
     }
 }
 
-/// <summary>Registers the panel's global shortcuts and handles their record and clear controls.</summary>
-internal sealed class ShortcutEditor : IDisposable
+/// <summary>Registers the panel's global shortcuts and records input in each action's field.</summary>
+internal sealed partial class ShortcutEditor : IDisposable
 {
-    private sealed class Binding(string name, string file, (TextBox Field, Button Clear, Action Activate) controls,
+    private sealed class Binding(string name, string file, (TextBox Field, Control ActionControl, Action Activate) controls,
         Shortcut? fallback, int baseId)
     {
         internal string Name { get; } = name;
         internal string Path { get; } = System.IO.Path.Combine(AppProfile.DirectoryPath, file);
         internal TextBox Field { get; } = controls.Field;
-        internal Button ClearButton { get; } = controls.Clear;
+        internal Control ActionControl { get; } = controls.ActionControl;
         internal Action Activate { get; } = controls.Activate;
         internal int BaseId { get; } = baseId;
         internal Shortcut? Value { get; set; } = Shortcut.Load(System.IO.Path.Combine(AppProfile.DirectoryPath, file), fallback);
@@ -151,6 +162,7 @@ internal sealed class ShortcutEditor : IDisposable
     private readonly nint _hwnd;
     private readonly Binding[] _bindings;
     private readonly Action<string> _status;
+    private readonly Func<string?> _mouseTarget;
     private readonly SubclassProc _windowProc;
     private readonly HookProc _keyboardProc;
     private readonly HookProc _mouseProc;
@@ -163,11 +175,13 @@ internal sealed class ShortcutEditor : IDisposable
     private bool _finishing;
     private bool _disposed;
 
-    internal ShortcutEditor(nint hwnd, (TextBox, Button, Action) hide, (TextBox, Button, Action) through,
-        (TextBox, Button, Action) increase, (TextBox, Button, Action) decrease, Action<string> status)
+    internal ShortcutEditor(nint hwnd, (TextBox, Control, Action) hide, (TextBox, Control, Action) through,
+        (TextBox, Control, Action) increase, (TextBox, Control, Action) decrease,
+        Func<string?> mouseTarget, Action<string> status)
     {
         _hwnd = hwnd;
         _status = status;
+        _mouseTarget = mouseTarget;
         _bindings =
         [
             new("隐藏", "shortcut.json", hide, new(6, 'H'), 0x4721),
@@ -188,13 +202,10 @@ internal sealed class ShortcutEditor : IDisposable
             catch (Exception ex) { _status(ex.Message); }
             binding.Field.IsReadOnly = true;
             binding.Field.IsTabStop = true;
-            binding.Field.PlaceholderText = "按下快捷键";
             binding.Field.GotFocus += OnFocus;
             binding.Field.LostFocus += OnBlur;
             binding.Field.PreviewKeyDown += OnKeyDown;
             binding.Field.AddHandler(UIElement.PointerPressedEvent, _pointerHandler, true);
-            binding.ClearButton.Click += OnClearClick;
-            ToolTipService.SetToolTip(binding.ClearButton, $"清除{binding.Name}快捷键");
             Display(binding);
         }
     }
@@ -203,20 +214,10 @@ internal sealed class ShortcutEditor : IDisposable
     {
         binding.Field.Text = binding.Value?.ToString() ?? "";
         binding.Field.PlaceholderText = "设置快捷键";
-        binding.ClearButton.IsEnabled = binding.Value != null;
         string state = binding.Value != null && !binding.Active ? "已保存的组合未能启用。" : "";
-        ToolTipService.SetToolTip(binding.Field, $"{state}点击录入{binding.Name}快捷键，支持单按左 / 右修饰键。Backspace 清除，Esc 取消");
-    }
-
-    private void OnClearClick(object sender, RoutedEventArgs args)
-    {
-        if (sender is not Button button) return;
-        var binding = _bindings.FirstOrDefault(b => b.ClearButton == button);
-        if (binding == null) return;
-        EndRecording();
-        try { Clear(binding); _status(""); }
-        catch (Exception ex) { _status(ex.Message); }
-        Display(binding);
+        string help = $"{state}点击录入{binding.Name}快捷键，支持键盘、鼠标按键及滚轮。Backspace 清除，Esc 取消";
+        ToolTipService.SetToolTip(binding.Field, help);
+        AutomationProperties.SetHelpText(binding.Field, help);
     }
 
     private void Clear(Binding binding)
@@ -273,8 +274,11 @@ internal sealed class ShortcutEditor : IDisposable
             return;
         }
         _editing = binding;
+        _recordingBounds = binding.Field.TransformToVisual(null).TransformBounds(
+            new Windows.Foundation.Rect(0, 0, binding.Field.ActualWidth, binding.Field.ActualHeight));
         binding.Field.Text = "";
-        binding.Field.PlaceholderText = "按下快捷键";
+        binding.Field.PlaceholderText = "按键、点击或滚动 · Backspace 清除";
+        AutomationProperties.SetHelpText(binding.Field, "正在录入。按键、点击或滚动，Backspace 清除，Esc 取消。");
     }
 
     private void EndRecording()
@@ -284,6 +288,7 @@ internal sealed class ShortcutEditor : IDisposable
         _editing = null;
         _candidate = null;
         _finishing = false;
+        ResetWheelSteps();
         ReleaseUnusedHooks();
         if (previous != null) Display(previous);
     }
@@ -312,7 +317,7 @@ internal sealed class ShortcutEditor : IDisposable
     private void ReleaseUnusedHooks()
     {
         if (!_disposed && _editing != null) return;
-        if (_mouseHook != 0 && (_disposed || !_bindings.Any(b => b.ActiveValue?.IsTap == true)))
+        if (_mouseHook != 0 && (_disposed || (_mousePresses.Count == 0 && !_bindings.Any(b => b.ActiveValue?.NeedsMouseHook == true))))
         {
             UnhookWindowsHookEx(_mouseHook);
             _mouseHook = 0;
@@ -323,13 +328,6 @@ internal sealed class ShortcutEditor : IDisposable
             _keyboardHook = 0;
             _consumedKeys.Clear();
         }
-    }
-
-    private nint ObserveMouse(int code, nuint message, nint data)
-    {
-        // A click, button release or wheel gesture uses the modifier. Mere movement does not.
-        if (code >= 0 && message is >= 0x201 and <= 0x20E) _gesture.CancelTap();
-        return CallNextHookEx(0, code, message, data);
     }
 
     private static uint PhysicalKey(nint data)
@@ -373,7 +371,9 @@ internal sealed class ShortcutEditor : IDisposable
         bool recording = _editing != null && GetForegroundWindow() == _hwnd;
         bool tapAllowed = modifier && pressed && _gesture.Held == 0 &&
             (recording || HasTapBinding(key)) && !OtherInputHeld();
+        byte previousSides = _gesture.Held;
         bool tapped = _gesture.Observe(key, pressed, tapAllowed);
+        if (previousSides != _gesture.Held) ResetWheelSteps();
         if (_consumedKeys.Contains(key))
         {
             if (!pressed) _consumedKeys.Remove(key);
@@ -464,11 +464,11 @@ internal sealed class ShortcutEditor : IDisposable
         bool registered = false;
         try
         {
-            if (shortcut.NeedsHook) EnsureHooks(shortcut.IsTap);
+            if (shortcut.NeedsHook) EnsureHooks(shortcut.NeedsMouseHook);
             // Windows reserves an entire modifier family. Probe for occupied chords
             // but leave the opposite side available to applications and the other bindings.
             bool alreadyOwned = binding.RegisteredId != 0 && binding.Value?.Overlaps(shortcut) == true;
-            if (!shortcut.IsTap && !alreadyOwned)
+            if (!shortcut.NeedsMouseHook && !alreadyOwned)
             {
                 if (!RegisterHotKey(_hwnd, next, shortcut.Modifiers | 0x4000, shortcut.Key))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), $"无法注册{binding.Name}快捷键 {shortcut}，请换一个组合。");
@@ -513,13 +513,14 @@ internal sealed class ShortcutEditor : IDisposable
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
 
-    private void QueueActivation(Binding binding)
+    private void QueueActivation(Binding binding, string? mouseTarget = null, int count = 1)
     {
         var shortcut = binding.ActiveValue;
         binding.Field.DispatcherQueue.TryEnqueue(() =>
         {
-            if (!_disposed && _editing == null && shortcut != null && ReferenceEquals(binding.ActiveValue, shortcut))
-                binding.Activate();
+            if (_disposed || _editing != null || shortcut == null || !ReferenceEquals(binding.ActiveValue, shortcut)) return;
+            if (mouseTarget != null && (_mouseTarget() != mouseTarget || !binding.ActionControl.IsEnabled)) return;
+            for (int i = 0; i < count; i++) binding.Activate();
         });
     }
 
@@ -534,7 +535,6 @@ internal sealed class ShortcutEditor : IDisposable
             binding.Field.LostFocus -= OnBlur;
             binding.Field.PreviewKeyDown -= OnKeyDown;
             binding.Field.RemoveHandler(UIElement.PointerPressedEvent, _pointerHandler);
-            binding.ClearButton.Click -= OnClearClick;
             if (binding.RegisteredId != 0) UnregisterHotKey(_hwnd, binding.RegisteredId);
         }
         RemoveWindowSubclass(_hwnd, _windowProc, SubclassId);

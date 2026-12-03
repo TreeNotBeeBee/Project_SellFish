@@ -142,14 +142,13 @@ def verify_migrations(exe, base):
             print("PASS toolbar configuration", name, flush=True)
 
 
-def check_pages(panel, profile):
+def check_pages(panel):
     tabs = ["BasicTab", "AdvancedTab", "ShortcutsTab", "SettingsTab"]
     assert sorted(tabs, key=lambda key: field(panel, key).rectangle().left) == tabs
     assert [field(panel, key).window_text() for key in tabs] == ["基础", "进阶", "快捷键", "设置"]
     effects = ["TopmostBox", "HiddenBox", "ClickThroughBox", "InvertBox", "GrayBox"]
     basic = {"TargetBox", "PickWindowButton", "OpacityInput", "TintColorButton", "TintStrengthInput", *effects}
-    recorders = {stem + suffix for stem in ("Hide", "Through", "OpacityUp", "OpacityDown")
-                 for suffix in ("ShortcutBox", "ShortcutClear")}
+    recorders = {stem + "ShortcutBox" for stem in ("Hide", "Through", "OpacityUp", "OpacityDown")}
     settings = {"ThemeBox", "ToolPin", "MiniStyleBox", "EditToolbarActions"}
     tab(panel, "BasicTab")
     ids = visible_ids(panel)
@@ -174,16 +173,12 @@ def check_pages(panel, profile):
     tab(panel, "ShortcutsTab")
     ids = visible_ids(panel)
     assert recorders <= ids and ids.isdisjoint(basic | settings)
-    for stem in ("Hide", "Through", "OpacityUp", "OpacityDown"):
-        box = field(panel, stem + "ShortcutBox").rectangle()
-        clear = field(panel, stem + "ShortcutClear").rectangle()
-        left, top, right, bottom = gui.GetWindowRect(panel.handle)
-        assert left <= box.left < box.right <= clear.left < clear.right <= right
-        assert top < max(box.top, clear.top) < min(box.bottom, clear.bottom) < bottom
+    assert not any(key.endswith("ShortcutClear") for key in ids)
+    left, top, right, bottom = gui.GetWindowRect(panel.handle)
+    boxes = [field(panel, key).rectangle() for key in recorders]
+    assert all(left < box.left < box.right <= right and top < box.top < box.bottom < bottom for box in boxes)
+    assert len({(box.left, box.right) for box in boxes}) == 1
     assert field(panel, "HideShortcutBox").get_value()
-    invoke(panel, "ThroughShortcutClear")
-    wait(lambda: json.loads((profile / "passthrough-shortcut.json").read_text(encoding="utf-8-sig")) is None,
-         "clearing a shortcut from its own page persists")
     tab(panel, "SettingsTab")
     ids = visible_ids(panel)
     assert settings <= ids and ids.isdisjoint(basic | recorders)
@@ -216,7 +211,7 @@ def test(exe, profile, drag=False):
         with controller(exe, profile) as panel:
             collapse(panel, ["topmost", "hide", "clickThrough"])
             invoke(panel, "ImeExpandButton")
-            check_pages(panel, profile)
+            check_pages(panel)
             choose_item(panel, field(panel, "ThemeBox"), "白")
             wait(lambda: (profile / "theme.txt").read_text(encoding="utf-8-sig").strip() == "light", "theme applied from Settings")
             toggle(panel, "ToolPin")

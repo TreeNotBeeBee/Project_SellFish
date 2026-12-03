@@ -28,7 +28,8 @@ $app = (Resolve-Path '.\dist\WindowPilot-win-x64\sell fish.exe').Path
 | --- | --- |
 | 目标身份、隐藏、置顶、穿透和释放还原 | `dotnet run --project .\tests\NativeTests.csproj -c Release`。[原生测试覆盖范围](tests/README-native.md) |
 | 捕获、图层、像素或颜色合成 | `.\tests\Run-EffectsProbe.ps1` 检查 GPU 输出、实际屏幕像素、输入命中和遮挡。[图像探针说明](tests/EffectsProbe/README.md) |
-| 基础页、点击选择、颜色滤镜或快捷键 | 按改动选用 `tests/ui_smoke.py`、`tests/window_picker_smoke.py`、`tests/tint_ui_smoke.py`、`tests/shortcut_smoke.py`，例如 `python -X utf8 tests/shortcut_smoke.py "$app"` |
+| 基础页、点击选择或染色 | 按改动运行 `tests/ui_smoke.py`、`tests/window_picker_smoke.py`、`tests/tint_ui_smoke.py`。 |
+| 快捷键与录入框 | 依次运行 `python -X utf8 tests/shortcut_smoke.py "$app"` 和 `python -X utf8 tests/mouse_shortcut_smoke.py "$app"`。核对键盘旧配置、鼠标按下与松开、修饰键、滚轮刻度，以及原应用实际收到的输入。 |
 | 多色规则、吸管或切页 | `python -X utf8 tests/advanced_ui_smoke.py "$app"`，以及 `python -X utf8 tests/picker_lifecycle_smoke.py "$app" --cycles 64`。在实际启用豆包输入法的 Windows 10 上加 `--require-ime`，可以重建已知触发条件。 |
 | 工具栏、显示器边界或托盘 | `python -X utf8 tests/mini_toolbar_smoke.py "$app" --drag`、`python -X utf8 tests/work_area_smoke.py "$app"`、`python -X utf8 tests/tray_smoke.py "$app" --shell-click` |
 
@@ -38,4 +39,4 @@ $app = (Resolve-Path '.\dist\WindowPilot-win-x64\sell fish.exe').Path
 
 使用方式变了就改 README，验收行为变了就改需求，模块边界变了就改架构。会影响后续维护的取舍记入决策，并在进度中更新实际验证环境与遗留项。纯文档提交检查相对链接、截图、命令、版本和分支是否一致。[重大决策](docs/DECISIONS.md) · [当前进度](docs/PROGRESS.md)
 
-发布 Windows 程序时先构建，再用 `.\pack.ps1` 与 `.\pack-source.ps1` 打包。程序包按发布清单收集文件，源码脚本按工作目录收集文件，打包前应检查临时文件。核对程序版本、源码提交、压缩包和随附的 `.sha256`。交接说明写清改了什么、实际跑了哪些验证，以及仍待验证的情形。
+运行 `.\pack-release.ps1` 一次生成 Windows x64 自包含便携版、同版本源码版和各自的 `.sha256` 文件。便携包取自发布清单。从仓库打包时，源码包只收集 Git 跟踪的工作目录文件，验收时与同一标签的跟踪清单对照。用解压后的程序测试，并在独立目录从交付的源码重新构建。上传前核对程序版本与源码提交。

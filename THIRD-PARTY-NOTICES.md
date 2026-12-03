@@ -8,4 +8,4 @@ sell fish uses the components below. The distribution includes their license and
 - WebView2 1.0.3719.77 (WinUI transitive dependency): `licenses/WebView2-LICENSE.txt` and `licenses/WebView2-NOTICE.txt`. WindowPilot does not create a browser control.
 - Win2D 1.4.0: [NuGet package](https://www.nuget.org/packages/Microsoft.Graphics.Win2D/1.4.0); upstream [MIT license](https://github.com/microsoft/Win2D/blob/winappsdk/main/LICENSE.txt), included as `licenses/Win2D-upstream-LICENSE.txt`. The package metadata links its binary license terms at `http://www.microsoft.com/web/webpi/eula/eula_win2d_10012014.htm`.
 
-Build-only dependency: Microsoft.Windows.SDK.BuildTools 10.0.28000.2957. No Windows SDK build tools are redistributed with the application.
+Build-only dependency: Microsoft.Windows.SDK.BuildTools 10.0.28000.3231. No Windows SDK build tools are redistributed with the application.

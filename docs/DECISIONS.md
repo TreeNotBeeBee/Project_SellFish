@@ -29,3 +29,11 @@
 ## 2026-12-01 · 将 Windows 10 输入法兼容处理限定在面板内部
 
 快速切页和反复使用吸管时，豆包输入法偶尔将隐藏通知 HWND 建在 WinUI 的输入区域下。WinUI 随后销毁内容窗口，进程仍可能存活，下一次调整大小或焦点才表现为闪退。兼容处理只在 Windows 10 检查本面板、同一 UI 线程里指定类名的隐藏子窗，在 WinUI 校验前把它移到主面板下，保留原通知 HWND 和消息队列。以后升级 WinUI 或遇到其他输入法时，应根据该环境的现场记录重新判断适用范围。[修复提交](https://github.com/TreeNotBeeBee/Project_SellFish/commit/d87722e2db48ad0710e37601b9b086911a7e3289) · [兼容实现](../PanelImeNotifications.cs) · [复现用例](../tests/picker_lifecycle_smoke.py)
+
+## 2026-12-03 · 在同一录入框支持鼠标和键盘
+
+四个动作共用一种快捷键配置，录入键盘、鼠标或滚轮后立即保存，按 Backspace 清除。鼠标输入可以带左右修饰键。单独绑定左、右键时将事件继续传给原窗口，并在松开时区分单击与拖动，让用户仍能操作桌面。已匹配的侧键、中键、滚轮和带修饰键的点击由 sell fish 接收，以免同时触发浏览器后退、缩放等动作。高精度滚轮按每 120 单位累计一个动作。[鼠标路由](../ShortcutEditor.Mouse.cs) · [Windows 滚轮消息](https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel)
+
+## 2026-12-03 · 每次发布提供源码和自包含便携包
+
+日常使用者完整解压便携包即可开始使用。开发者可单独取得同一版源码，按锁文件还原依赖。统一打包脚本从工程读取版本号，同时产出两个命名明确的 ZIP 和各自的 SHA-256，便于从同一标签复查源码、程序和依赖。[发布脚本](../pack-release.ps1)
