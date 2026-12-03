@@ -9,7 +9,7 @@
 | 版本 | 界面和功能 | 下载与说明 |
 | --- | --- | --- |
 | **1.2.0 正式版**（`main`） | 单页控制面板、隐藏、置顶、穿透、透明度和迷你工具栏 | [下载正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0) · 本页下方的使用说明 |
-| **1.4.3 预览版** | 四个分页、连续吸管、多色过滤与反向选择、托盘找回，以及 Windows 10 切页闪退修复 | [下载预览版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.3-preview.4) · [预览版使用说明](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/README.md) |
+| **1.5.0 预览版** | 四个分页、多色过滤、连续吸管，以及支持鼠标键、滚轮与左右修饰键的全局快捷键 | [Windows x64 便携版（含运行环境，解压即用）](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-portable-win-x64.zip) · [源码版（需自行构建）](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-source.zip) · [使用说明](https://github.com/TreeNotBeeBee/Project_SellFish/blob/v1.5.0-preview.1/README.md) |
 
 当前开发文档随预览版源码维护。[AI 协作与开发规范](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/AGENTS.md) · [软件架构](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/ARCHITECTURE.md) · [功能需求](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/REQUIREMENTS.md) · [重大决策](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/DECISIONS.md) · [进度与待办](https://github.com/TreeNotBeeBee/Project_SellFish/blob/feature/native-control-detachment/docs/PROGRESS.md)
 
