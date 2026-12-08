@@ -4,14 +4,14 @@
 
 ## 下载与第一次使用
 
-**1.5.0 预览版提供两种下载。** 日常使用选便携版，修改或自行构建程序选源码版。
+**1.6.0 预览版提供两种下载。** 日常使用选便携版，修改或自行构建程序选源码版。
 
 | 下载 | 使用方式 |
 | --- | --- |
-| [Windows x64 便携版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-portable-win-x64.zip) | 完整解压到一个文件夹，双击 `sell fish.exe`。包内含 .NET 和 Windows App SDK 运行组件。 |
-| [源码版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.5.0-preview.1/sell-fish-1.5.0-source.zip) | 解压，准备与 `global.json` 匹配的 .NET SDK，在源码目录运行 `.\build.ps1`。首次构建需联网还原依赖。 |
+| [Windows x64 便携版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.6.0-preview.1/sell-fish-1.6.0-portable-win-x64.zip) | 完整解压到一个文件夹，双击 `sell fish.exe`。包内含 .NET 和 Windows App SDK 运行组件。 |
+| [源码版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/download/v1.6.0-preview.1/sell-fish-1.6.0-source.zip) | 解压，准备与 `global.json` 匹配的 .NET SDK，在源码目录运行 `.\build.ps1`。首次构建需联网还原依赖。 |
 
-升级时先点旧面板的 **×**，让它恢复目标窗口，再打开新版。快捷键、主题和工具栏设置会自动沿用。两个压缩包各有 SHA-256 校验文件。[1.5.0 发行页](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.5.0-preview.1) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
+升级时先点旧面板的 **×**，让它恢复目标窗口，再打开新版。快捷键、主题和工具栏设置会自动沿用。两个压缩包各有 SHA-256 校验文件。[1.6.0 发行页](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.6.0-preview.1) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
 
 1. 在 **基础** 页打开窗口下拉框，或点 **点击选择** 后单击目标窗口。点在按钮或输入框上也能选中所属窗口，这次点击只用于选择。按 **Esc** 可取消。面板会排除 sell fish 自身。
 2. 勾选 **隐藏**，目标窗口与它的运行任务栏按钮一起消失。再按默认的 **Ctrl + Shift + H** 即可找回。勾选 **始终置顶** 可以把目标留在其他普通窗口上方。
@@ -25,7 +25,7 @@
 | --- | --- |
 | **基础** | 绑定或释放窗口，开关目标的置顶、隐藏、页面穿透、反色和灰度，调整不透明度与染色强度。 |
 | **进阶** | 用屏幕吸管或色盘添加多种颜色，过滤这些颜色，或只保留这些颜色。 |
-| **快捷键** | 录入或清除隐藏、页面穿透、增加不透明度和减少不透明度的全局快捷键。 |
+| **快捷键** | 设置或清除隐藏、页面穿透、增加不透明度、减少不透明度和退出的全局快捷键。 |
 | **设置** | 切换黑白主题、设置 sell fish 自身置顶、选择迷你工具栏的样式和按钮。 |
 
 **不透明度与染色。** 百分比接受 0 至 100 的整数。输入后稍停、按 Enter 或移开焦点即可生效。不透明度为 0 时完全透明，100 时全不透明。点「滤镜」旁的色块打开色盘，右侧输入染色强度，0% 关闭染色，100% 填满所选颜色。反色、灰度、染色和窗口不透明度可叠加。新绑定从染色强度 0% 开始。
@@ -34,6 +34,8 @@
 
 - 可录入鼠标左键、右键、按下滚轮的中键、上下滚轮，以及设备提供的侧键 1 / 2 和左右滚轮。鼠标输入可以搭配左右可区分的 Ctrl、Alt、Shift、Win，例如用 **右 Ctrl + 滚轮向上** 增加不透明度。键盘也可以单独录入左 Ctrl、右 Alt 等修饰键，松开时触发。
 - 绑定目标后，鼠标指向面板外时快捷键生效。单独绑定左键或右键会同时保留原应用的普通单击，按住拖动不会触发快捷键。已分配的中键、侧键、滚轮或带修饰键的点击由 sell fish 接收。点选窗口和吸管取色期间，点击用于当前的点选操作。
+
+**同时关闭目标和 sell fish。** 在「快捷键 → 退出」录入想用的键，首次安装或从旧版升级时这项留空。触发后，sell fish 会先恢复目标的可见性、不透明度等设置，再向该窗口发出正常关闭请求并退出。如果目标弹出保存提示，可以照常保存或取消。未绑定窗口时，这个快捷键只退出 sell fish。点面板右上角的 **×** 则会恢复并保留目标窗口。
 
 ### 多色过滤与反向选择
 
@@ -51,7 +53,7 @@
 
 ### 迷你工具栏与找回面板
 
-点右上角 **—** 可收起面板，拖动左端标志可移动工具栏，点最右端展开按钮可回到刚才的分页。主面板可拖动空白处，两种形态均为固定尺寸，拖到屏幕边缘会停在任务栏以外的可用区域。
+点右上角 **—** 可收起面板，拖动左端标志可移动工具栏，点最右端展开按钮可回到刚才的分页。主面板可拖动空白处，两种形态均为固定尺寸，拖到屏幕边缘会停在任务栏以外的可用区域。 目标窗口自行关闭时，工具栏留在原位。手动展开后可看到关闭提示并重新选择窗口。
 
 在 **设置 → 工具栏样式** 选择 **初始** 或 **输入法**。进入 **工具栏功能**，按希望显示的顺序勾选零至四项。默认顺序为隐藏、页面穿透、始终置顶，反色和灰度也可加入。取消再勾选会把该项排到末尾。两种样式共用同一顺序。**设置 → sell fish 始终置顶** 控制面板和工具栏，默认关闭。[查看工具栏设置](Assets/ToolbarActionsPreview.png)
 
@@ -68,7 +70,7 @@
 
 ## 从源码构建
 
-在 Windows x64 上安装与 `global.json` 匹配的 .NET SDK。重建本版可下载上面的源码包，或检出 `v1.5.0-preview.1` 标签。后续开发使用 `feature/native-control-detachment` 分支。在源码根目录运行下面的构建脚本。
+在 Windows x64 上安装与 `global.json` 匹配的 .NET SDK。重建本版可下载上面的源码包，或检出 `v1.6.0-preview.1` 标签。后续开发使用 `feature/native-control-detachment` 分支。在源码根目录运行下面的构建脚本。
 
 ```powershell
 .\build.ps1

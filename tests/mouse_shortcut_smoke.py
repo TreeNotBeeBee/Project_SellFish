@@ -89,6 +89,16 @@ def gesture(name, hwnd, point, modifier=0, amount=None):
             edge(modifier, False)
 
 
+def arm_recorder(panel, name):
+    box = field(panel, name)
+    mid = box.rectangle().mid_point()
+    point = (mid.x, mid.y)
+    checked_click(point, panel.handle)
+    wait(lambda: "正在录入" in box.element_info.element.CurrentHelpText, name + " recording")
+    assert gui.GetForegroundWindow() == panel.handle
+    return box, point
+
+
 def exercise(exe, profile, title):
     target, pad = [gui.FindWindow(title, title + suffix) for suffix in ("", "-mouse-pad")]
     visible = lambda: bool(gui.IsWindowVisible(target))
@@ -107,8 +117,9 @@ def exercise(exe, profile, title):
         picker = field(panel, "PickWindowButton")
         picker.iface_invoke.Invoke()
         wait(lambda: not picker.is_enabled(), "waiting to select target")
-        gesture("Left", target, gui.ClientToScreen(target, (50, 45)))
+        checked_click(gui.ClientToScreen(target, (50, 45)), target)
         wait(field(panel, "HiddenBox").is_enabled, "disposable target bound")
+        assert json.loads((profile / "recovery.json").read_text("utf-8-sig"))["Identity"]["Handle"] == target
 
     with controller(exe, profile) as panel:
         left, top, right, bottom = place_panel(panel)
@@ -120,13 +131,9 @@ def exercise(exe, profile, title):
         pt = gui.ClientToScreen(pad, (35, 30))
 
         def record(action, name, modifier=0, outside=False):
-            box = field(panel, action + "ShortcutBox")
-            mid = box.rectangle().mid_point()
-            location = (mid.x, mid.y)
             before = saved(action)
-            checked_click(location, panel.handle)
-            wait(lambda: "正在录入" in box.element_info.element.CurrentHelpText, action + " recording")
-            assert saved(action) == before and gui.GetForegroundWindow() == panel.handle
+            box, location = arm_recorder(panel, action + "ShortcutBox")
+            assert saved(action) == before
             gesture(name, pad if outside else panel.handle, pt if outside else location, modifier)
             wait(lambda: (saved(action) or {}).get("Mouse") == name and box.get_value() != "", "recorded " + name)
             return box.get_value()
@@ -202,13 +209,11 @@ def exercise(exe, profile, title):
         gesture("WheelUp", pad, pt, RCTRL)
         wait(lambda: at(50), "right Ctrl plus wheel matches exactly")
         old_hide = saved("Hide")
-        box = field(panel, "HideShortcutBox")
-        box.click_input()
-        loc = box.rectangle().mid_point()
-        gesture("WheelUp", panel.handle, (loc.x, loc.y), RCTRL)
+        box, point = arm_recorder(panel, "HideShortcutBox")
+        gesture("WheelUp", panel.handle, point, RCTRL)
         wait(lambda: "已分配" in field(panel, "StatusText").window_text(), "duplicate mouse chord rejected")
         assert saved("Hide") == old_hide
-        box.click_input()
+        arm_recorder(panel, "HideShortcutBox")
         escape()
         wait(lambda: "侧键 1" in box.get_value(), "Esc preserves old mouse shortcut")
 
@@ -242,8 +247,7 @@ def exercise(exe, profile, title):
         gesture("Left", pad, pt)
         wait(visible, "target restored after restart")
         tab(panel, "ShortcutsTab")
-        field(panel, "HideShortcutBox").click_input()
-        assert gui.GetForegroundWindow() == panel.handle
+        arm_recorder(panel, "HideShortcutBox")
         chord(wc.VK_BACK)
         wait(lambda: saved("Hide") is None, "Backspace clears mouse binding")
         gesture("Left", pad, pt)

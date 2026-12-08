@@ -87,8 +87,7 @@ public sealed partial class MainWindow : Window
                 (ThroughShortcutBox, ClickThroughBox, () => Run(SwitchThrough)),
                 (OpacityUpShortcutBox, OpacityInput, () => Run(() => StepOpacity(OpacityStep))),
                 (OpacityDownShortcutBox, OpacityInput, () => Run(() => StepOpacity(-OpacityStep))),
-                () => _ready && _windowPicking == null && _colorPicking == null ? _windows.BindingMarker : null,
-                Status);
+                (ExitShortcutBox, ExitButton, () => Run(ExitWithTarget)), ShortcutContext, Status);
         }
         catch (Exception ex) { Status(ex.Message); }
         try { _tray = new NotificationAreaIcon(this, iconPath, () => Run(_panel.RevealPanel)); }
@@ -122,6 +121,10 @@ public sealed partial class MainWindow : Window
     }
 
     private void Status(string message) => StatusText.Text = message;
+
+    // null 表示点选中或面板不可用。空字符串表示面板可用且未绑定，此时仍可主动退出。
+    private string? ShortcutContext() => _ready && _windowPicking == null && _colorPicking == null
+        ? _windows.BindingMarker ?? string.Empty : null;
 
     private void Run(Action action)
     {
@@ -283,7 +286,7 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(TintColorButton, $"滤镜颜色 #{color.R:X2}{color.G:X2}{color.B:X2}");
     }
 
-    private void Release()
+    private void Release(bool closeTarget = false)
     {
         // 恢复窗口前撤销延迟提交与屏幕取色，避免把旧输入应用到下一次绑定。
         _opacityInput.Stop();
@@ -293,7 +296,7 @@ public sealed partial class MainWindow : Window
         TintColorButton.Flyout.Hide();
         KeyPaletteFlyout.Hide();
         _effects.Stop();
-        _windows.Release();
+        _windows.Release(closeTarget);
         ResetBindingFilters();
         _requestedOpacity = 100;
         _opacityInput.ShowValue();
@@ -302,6 +305,13 @@ public sealed partial class MainWindow : Window
         // 目标也可能在下拉框打开时自行关闭，延后一轮重建未绑定的窗口列表。
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { if (_ready) Run(RefreshList); });
         Status("");
+    }
+
+    private void ExitWithTarget()
+    {
+        if (!_ready) return;
+        if (_windows.Target != null) Release(closeTarget: true);
+        Close();
     }
 
     private void ToggleHidden(object sender, RoutedEventArgs e) => Run(SwitchVisibility);

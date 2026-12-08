@@ -23,7 +23,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishTrimmed>false</PublishTrimmed>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\FishBasket.ico;Assets\FishBasket.png;Assets\InputMethodMark.svg;Assets\InputMethodPreview.png;Assets\ToolbarActionsPreview.png;Assets\BasicPanelPreview.png;Assets\ColorKeyBefore.png;Assets\ColorKeyAfter.png;Assets\ColorKeyMultiple.png;Assets\ColorKeyRules.png;Assets\ColorKeyKept.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

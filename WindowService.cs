@@ -365,7 +365,9 @@ public sealed class WindowService : IDisposable
         }
     }
 
-    public void Release()
+    public void Release() => Release(closeTarget: false);
+
+    internal void Release(bool closeTarget)
     {
         _backdrop?.Dispose(); _backdrop = null;
         _preferBackdrop = _zeroPass = _reportedBackdropFailure = false;
@@ -400,13 +402,25 @@ public sealed class WindowService : IDisposable
             }, () => snapshot.ClickThroughChanged = false);
         if (snapshot.TopmostChanged)
             RestorePart(() => SetTopmostNative(snapshot.Target, snapshot.OriginalTopmost), () => snapshot.TopmostChanged = false);
-        if (errors.Count == 0)
+        if (errors.Count > 0 && SnapshotAlive(snapshot))
         {
-            Native.RemoveProp(snapshot.Target.Handle, snapshot.Marker);
-            _snapshot = null;
+            Persist();
+            throw new InvalidOperationException("窗口未完全恢复：\n" + string.Join("\n", errors));
         }
+        // 先让隐藏、透明或穿透的窗口恢复可操作，再请它自行关闭。保存对话框由目标应用处理。
+        // 恢复过程可能耗时，发消息前再次核对绑定标记，防止关闭复用同一 HWND 的窗口。
+        if (closeTarget && SnapshotAlive(snapshot) && !Native.PostMessageW(snapshot.Target.Handle, 0x0010 /* WM_CLOSE */, 0, 0))
+        {
+            int error = Marshal.GetLastPInvokeError();
+            if (SnapshotAlive(snapshot))
+            {
+                Persist();
+                throw Failure("请求关闭目标窗口", error);
+            }
+        }
+        Native.RemoveProp(snapshot.Target.Handle, snapshot.Marker);
+        _snapshot = null;
         Persist();
-        if (errors.Count > 0) throw new InvalidOperationException("窗口未完全恢复：\n" + string.Join("\n", errors));
     }
 
     public void RecoverPreviousSession()
@@ -716,6 +730,7 @@ public sealed class WindowService : IDisposable
         [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetLayeredWindowAttributes(nint hwnd, uint color, byte alpha, uint flags);
         [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool ShowWindowAsync(nint hwnd, int command);
+        [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool PostMessageW(nint hwnd, uint message, nuint wParam, nint lParam);
         [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool GetWindowPlacement(nint hwnd, ref WindowPlacement placement);
         [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetWindowPlacement(nint hwnd, ref WindowPlacement placement);
         [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool RedrawWindow(nint hwnd, nint rect, nint region, uint flags);

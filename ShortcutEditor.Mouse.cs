@@ -113,7 +113,7 @@ internal sealed partial class ShortcutEditor
             bool modifiersMatch = shortcut.Sides == 0
                 ? shortcut.Modifiers == Shortcut.ModifierFamilies(_gesture.Held) : shortcut.Sides == _gesture.Held;
             if (!modifiersMatch || !binding.ActionControl.IsEnabled) continue;
-            if (_mouseTarget() is not { } target || OverPanel(point)) break;
+            if (_shortcutContext() is not { } target || OverPanel(point)) break;
             if (stroke.Delta != 0)
             {
                 int steps = wheel.Take(shortcut, target, stroke.Delta);
@@ -139,7 +139,7 @@ internal sealed partial class ShortcutEditor
                 ScheduleFinish(press.Binding, press.Shortcut);
         }
         else if (!press.Dragged && !IsDrag(press.Start, point) && _editing == null &&
-            ReferenceEquals(press.Binding.ActiveValue, press.Shortcut) && _mouseTarget() == press.Target && !OverPanel(point))
+            ReferenceEquals(press.Binding.ActiveValue, press.Shortcut) && _shortcutContext() == press.Target && !OverPanel(point))
             QueueActivation(press.Binding, press.Target);
         ReleaseUnusedHooks();
         return press.Consume;

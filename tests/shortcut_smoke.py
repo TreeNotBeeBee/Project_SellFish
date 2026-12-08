@@ -1,4 +1,5 @@
 """Run on an available desktop: python tests/shortcut_smoke.py "path/to/sell fish.exe"."""
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -8,12 +9,12 @@ import tempfile
 import time
 import uuid
 
-from pywinauto import mouse
 import win32api
 import win32con
 import win32gui
 
 from ui_smoke import alpha, desktop, u, wait, write_setting
+from window_picker_smoke import checked_click
 
 
 LCTRL, RCTRL, RALT = 0xA2, 0xA3, 0xA5
@@ -90,17 +91,23 @@ def run(exe, profile, title):
                 point = (7, 9) if handle == panel.handle else (24, 32)
                 pt = win32gui.ClientToScreen(handle, point)
                 if win32gui.GetAncestor(win32gui.WindowFromPoint(pt), 2) == handle:
-                    mouse.click(coords=pt)
+                    checked_click(pt, handle)
                 else:
                     desktop.window(handle=handle).set_focus()
                 return win32gui.GetForegroundWindow() == handle
             wait(activate, "test window has foreground focus")
 
-        def record(auto_id, path, *keys):
+        def arm(auto_id):
+            focus()
             box = field(auto_id)
-            box.click_input()
-            wait(lambda: box.get_value() == "", "recorder is listening")
+            mid = box.rectangle().mid_point()
+            checked_click((mid.x, mid.y), panel.handle)
+            wait(lambda: "正在录入" in box.element_info.element.CurrentHelpText, "recorder is listening")
             assert win32gui.GetForegroundWindow() == panel.handle
+            return box
+
+        def record(auto_id, path, *keys):
+            box = arm(auto_id)
             chord(*keys)
             wait(lambda: path.exists() and (json.loads(path.read_text(encoding="utf-8-sig")) or {}).get("Key") == keys[-1]
                  and box.get_value() != "", "shortcut recorded")
@@ -120,7 +127,7 @@ def run(exe, profile, title):
         wait(lambda: not picker.is_enabled(), "waiting to select target")
         point = win32gui.ClientToScreen(hwnd, (50, 45))
         assert win32gui.GetAncestor(win32gui.WindowFromPoint(point), 2) == hwnd
-        mouse.click(coords=point)
+        checked_click(point, hwnd)
         wait(field("HiddenBox").is_enabled, "bound to disposable target")
         field("ShortcutsTab").iface_selection_item.Select()
         assert field("OpacityUpShortcutBox").get_value() == field("OpacityDownShortcutBox").get_value() == ""
@@ -155,14 +162,14 @@ def run(exe, profile, title):
         assert win32gui.GetAncestor(win32gui.WindowFromPoint(pt), 2) == panel.handle
         edge(LCTRL, True)
         try:
-            mouse.click(coords=pt)
+            checked_click(pt, panel.handle)
         finally:
             edge(LCTRL, False)
         unchanged("Ctrl+mouse click does not fire a tap")
 
         # The same standalone shortcut cannot replace the other action.
         previous = hide.read_bytes()
-        field("HideShortcutBox").click_input()
+        arm("HideShortcutBox")
         chord(LCTRL)
         wait(lambda: "右 Ctrl" in field("HideShortcutBox").get_value(), "duplicate binding rejected")
         assert hide.read_bytes() == previous
@@ -208,15 +215,13 @@ def run(exe, profile, title):
         # Attempt to record the increase chord on the hide field. The former binding must survive.
         field("ShortcutsTab").iface_selection_item.Select()
         previous = hide.read_bytes()
-        box = field("HideShortcutBox")
-        box.click_input()
-        wait(lambda: box.get_value() == "", "recording cross-action conflict")
+        box = arm("HideShortcutBox")
         chord(LCTRL, initial_hide)
         wait(lambda: "右 Ctrl" in box.get_value(), "opacity chord cannot replace hide")
         assert hide.read_bytes() == previous
 
         for stem, path in (("Hide", hide), ("Through", through), ("OpacityUp", increase), ("OpacityDown", decrease)):
-            field(stem + "ShortcutBox").click_input()
+            arm(stem + "ShortcutBox")
             chord(win32con.VK_BACK)
             wait(lambda: json.loads(path.read_text(encoding="utf-8-sig")) is None and
                  field(stem + "ShortcutBox").get_value() == "", stem + " clear removes saved binding")
@@ -229,9 +234,7 @@ def run(exe, profile, title):
         chord(LCTRL, letter)
         unchanged("cleared hide and passthrough chords no longer fire")
         record("OpacityUpShortcutBox", increase, RCTRL, initial_through)
-        box = field("OpacityUpShortcutBox")
-        box.click_input()
-        wait(lambda: box.get_value() == "", "recording clear key")
+        box = arm("OpacityUpShortcutBox")
         chord(win32con.VK_BACK)
         wait(lambda: json.loads(increase.read_text(encoding="utf-8-sig")) is None, "bare Backspace clears")
     finally:
@@ -262,4 +265,5 @@ def main(exe):
 
 
 if __name__ == "__main__":
+    ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
     main(Path(sys.argv[1]).resolve())

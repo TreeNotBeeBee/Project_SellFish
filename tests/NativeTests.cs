@@ -136,7 +136,9 @@ internal static class NativeTests
             Native.RemoveProp(hwndA, marker);
             Check(!service.IsAlive(), "missing GUID marker rejects recycled/replaced window identity");
             ExpectError(() => service.SetTopmost(true), "stale bound identity cannot mutate target");
-            service.Release();
+            service.Release(closeTarget: true);
+            Check(!processA.WaitForExit(350) && Native.FindWindow(null, titleA) == hwndA && service.Target == null,
+                "joint exit releases a stale binding without closing the replacement");
 
             var originalStyleB = Native.GetWindowLongPtr(hwndB, -20).ToInt64();
             Native.SetWindowLongPtr(hwndB, -20, (nint)(originalStyleB | 0x80000));

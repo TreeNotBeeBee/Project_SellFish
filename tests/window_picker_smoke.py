@@ -39,16 +39,27 @@ if len(sys.argv) > 1 and sys.argv[1] == "--target":
     run_target(sys.argv[2])
     raise SystemExit
 
-from pywinauto import mouse
+from pywinauto import mouse, win32functions, win32structures
 from mini_toolbar_smoke import choose_item, controller, field
 from ui_smoke import alpha, wait
 
 
 def checked_click(point, root):
-    # Stop before injecting input if another application's window covers the test point.
+    # Use virtual desktop coordinates and one input batch so another pointer move
+    # cannot land between positioning and pressing on the verified test window.
     hit = gui.GetAncestor(gui.WindowFromPoint(point), 2)
     assert hit == root, f"expected test surface at {point}, got {gui.GetClassName(hit) if hit else 'no window'}"
-    mouse.click(coords=point)
+    x, y = point
+    left, top, width, height = (win32api.GetSystemMetrics(metric) for metric in (
+        wc.SM_XVIRTUALSCREEN, wc.SM_YVIRTUALSCREEN, wc.SM_CXVIRTUALSCREEN, wc.SM_CYVIRTUALSCREEN))
+    events = (win32structures.INPUT * 3)()
+    events[0].mi.dx = ((x - left) * 65536 + 32768) // width
+    events[0].mi.dy = ((y - top) * 65536 + 32768) // height
+    events[0].mi.dwFlags = wc.MOUSEEVENTF_MOVE | wc.MOUSEEVENTF_ABSOLUTE | wc.MOUSEEVENTF_VIRTUALDESK
+    swapped = win32api.GetSystemMetrics(wc.SM_SWAPBUTTON)
+    events[1].mi.dwFlags = wc.MOUSEEVENTF_RIGHTDOWN if swapped else wc.MOUSEEVENTF_LEFTDOWN
+    events[2].mi.dwFlags = wc.MOUSEEVENTF_RIGHTUP if swapped else wc.MOUSEEVENTF_LEFTUP
+    assert win32functions.SendInput(len(events), ctypes.byref(events[0]), ctypes.sizeof(events[0])) == len(events)
 
 
 def escape():

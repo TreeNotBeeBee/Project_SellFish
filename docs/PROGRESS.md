@@ -1,6 +1,6 @@
 # 当前进度与待完成事项
 
-**更新于 2026-12-03。** 当前开发预览版为 **1.5.0**，提供含运行环境的 Windows x64 便携版和可自行构建的源码版，各附独立校验文件。GitHub 默认分支 `main` 对应 **1.2.0 正式版**，四分页版本在 `feature/native-control-detachment` 上开发。[1.5.0 预览版下载](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.5.0-preview.1) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
+**更新于 2026-12-08。** 当前开发预览版为 **1.6.0**，提供含运行环境的 Windows x64 便携版和可自行构建的源码版，各附独立校验文件。GitHub 默认分支 `main` 对应 **1.2.0 正式版**，四分页版本在 `feature/native-control-detachment` 上开发。[1.6.0 预览版下载](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.6.0-preview.1) · [1.2.0 正式版](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.2.0)
 
 ## 已交付
 
@@ -11,11 +11,13 @@
 | 1.4.0 至 1.4.2 | 进阶页改为颜色过滤，加入连续吸管和每色独立的范围、强度与删除，支持只保留选中颜色。[多色过滤](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.1-preview.2) · [反向选择](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.2-preview.3) |
 | 1.4.3 | 修复 Windows 10 上使用豆包输入法时，快速切页和连续取色可能引起的面板空白及闪退。发行标签为 `v1.4.3-preview.4`，对应源码提交 `d87722e`。[修复与测试代码](https://github.com/TreeNotBeeBee/Project_SellFish/commit/d87722e2db48ad0710e37601b9b086911a7e3289) |
 | 1.5.0 | 四项全局快捷键均支持左、右、中键、两个侧键、纵横滚轮和修饰键组合。录入时单按 Backspace 清除，已移除四行右侧的清除按钮。增加一条命令生成同版本便携包和源码包。[打包脚本](../pack-release.ps1) |
+| 1.6.0 | 目标关闭后工具栏保持收起。「退出」快捷键可用键盘或鼠标录入，触发时请求关闭绑定窗口并退出 sell fish。[发行说明](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.6.0-preview.1) |
 
 ## 已有的验证记录
 
 | 环境与对象 | 已观察到的结果 | 复查入口 |
 | --- | --- | --- |
+| 1.6.0，Windows 10 22H2 x64 | 初始和输入法工具栏在目标自行关闭后均保持尺寸、位置和工作焦点。键盘和鼠标均可触发退出。测试窗口收到关闭请求时已恢复原状态，保存提示可取消，同进程的另一窗口保留。未绑定时只退出工具。原生回归通过 61 项断言，涵盖标记失效时跳过关闭。 | [退出回归](../tests/exit_shortcut_smoke.py) · [原生回归](../tests/README-native.md) |
 | 1.5.0，Windows 10 22H2 x64，两个独立测试窗口 | 用 Windows 标准输入事件验证九种鼠标输入、左／右键原生点击、拖动、侧键占用、细分与多刻度滚轮、右 Ctrl 组合、重复分配、点选与吸管优先、重启和 Backspace 清除。侧键与横滚由程序模拟输入。 | [鼠标回归](../tests/mouse_shortcut_smoke.py) |
 | 1.5.0，键盘与面板 | 原有左右修饰键、透明度上下限、冲突回退、清空后重启通过。四个录入框对齐，两种迷你工具栏仍按设置显示零至四项。启用豆包输入法后，连续 16 轮启停吸管和切页仍可输入并正常退出。 | [键盘回归](../tests/shortcut_smoke.py) · [面板回归](../tests/mini_toolbar_smoke.py) · [吸管回归](../tests/picker_lifecycle_smoke.py) |
 | 1.4.3 发行程序，Windows 10 22H2 x64，已启用豆包输入法 | 连续 64 轮快速切页、启动吸管、重复取色及 Esc 操作通过。重建旧版触发条件后，原 WinUI 内容窗口和输入法通知窗口均存活。随后能输入数值，吸管启用时退出也恢复了目标窗口。 | [切页与吸管回归](../tests/picker_lifecycle_smoke.py) · [发行说明](https://github.com/TreeNotBeeBee/Project_SellFish/releases/tag/v1.4.3-preview.4) |

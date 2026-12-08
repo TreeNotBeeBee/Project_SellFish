@@ -29,7 +29,7 @@ $app = (Resolve-Path '.\dist\WindowPilot-win-x64\sell fish.exe').Path
 | 目标身份、隐藏、置顶、穿透和释放还原 | `dotnet run --project .\tests\NativeTests.csproj -c Release`。[原生测试覆盖范围](tests/README-native.md) |
 | 捕获、图层、像素或颜色合成 | `.\tests\Run-EffectsProbe.ps1` 检查 GPU 输出、实际屏幕像素、输入命中和遮挡。[图像探针说明](tests/EffectsProbe/README.md) |
 | 基础页、点击选择或染色 | 按改动运行 `tests/ui_smoke.py`、`tests/window_picker_smoke.py`、`tests/tint_ui_smoke.py`。 |
-| 快捷键与录入框 | 依次运行 `python -X utf8 tests/shortcut_smoke.py "$app"` 和 `python -X utf8 tests/mouse_shortcut_smoke.py "$app"`。核对键盘旧配置、鼠标按下与松开、修饰键、滚轮刻度，以及原应用实际收到的输入。 |
+| 快捷键与录入框 | 在同一输入桌面依次运行 `python -X utf8 tests/shortcut_smoke.py "$app"`、`python -X utf8 tests/mouse_shortcut_smoke.py "$app"` 和 `python -X utf8 tests/exit_shortcut_smoke.py "$app"`。退出用例用同一进程的两个临时窗口核对关闭范围、恢复顺序和工具栏状态。 |
 | 多色规则、吸管或切页 | `python -X utf8 tests/advanced_ui_smoke.py "$app"`，以及 `python -X utf8 tests/picker_lifecycle_smoke.py "$app" --cycles 64`。在实际启用豆包输入法的 Windows 10 上加 `--require-ime`，可以重建已知触发条件。 |
 | 工具栏、显示器边界或托盘 | `python -X utf8 tests/mini_toolbar_smoke.py "$app" --drag`、`python -X utf8 tests/work_area_smoke.py "$app"`、`python -X utf8 tests/tray_smoke.py "$app" --shell-click` |
 

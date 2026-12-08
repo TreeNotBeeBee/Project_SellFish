@@ -17,6 +17,7 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
             </Style>
             <Style x:Key="ShortcutField" TargetType="TextBox">
+                <Setter Property="MinHeight" Value="30"/>
                 <Setter Property="IsReadOnly" Value="True"/>
                 <Setter Property="IsSpellCheckEnabled" Value="False"/>
                 <Setter Property="IsTextPredictionEnabled" Value="False"/>
@@ -125,8 +126,9 @@
         </Grid>
 
         <Grid x:Name="ShortcutsPage" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Top"
-              ColumnSpacing="8" RowSpacing="6">
+              ColumnSpacing="8" RowSpacing="4">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -148,6 +150,10 @@
                 <TextBlock Grid.Row="3" Text="减少不透明度" Style="{StaticResource FieldLabel}" ToolTipService.ToolTip="每次减少 10 个百分点"/>
                 <TextBox x:Name="OpacityDownShortcutBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource ShortcutField}"
                          AutomationProperties.AutomationId="OpacityDownShortcutBox" AutomationProperties.Name="减少不透明度快捷键"/>
+                <TextBlock Grid.Row="4" Text="退出" Style="{StaticResource FieldLabel}"
+                           ToolTipService.ToolTip="关闭绑定窗口并退出 sell fish，未绑定时只退出 sell fish"/>
+                <TextBox x:Name="ExitShortcutBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource ShortcutField}"
+                         AutomationProperties.AutomationId="ExitShortcutBox" AutomationProperties.Name="退出快捷键"/>
         </Grid>
         <Grid x:Name="AdvancedPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="4">
             <Grid.Resources>

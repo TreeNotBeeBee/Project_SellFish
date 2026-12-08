@@ -419,7 +419,8 @@ internal sealed class CompactWindow : IDisposable
     {
         bool visible = !string.IsNullOrWhiteSpace(_status.Text);
         ToolTipService.SetToolTip(_status, visible ? _status.Text : null);
-        if (_mini && visible) SetMiniMode(false);
+        // 目标退出或效果停止时也会更新状态。保留工具栏的位置和焦点，展开后再显示全文。
+        ToolTipService.SetToolTip(_imeBar.Expand, visible ? $"展开主面板\n{_status.Text}" : "展开主面板");
         if (visible == _feedbackVisible) return;
         _feedbackVisible = visible;
         _status.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;

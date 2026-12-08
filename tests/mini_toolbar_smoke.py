@@ -148,7 +148,7 @@ def check_pages(panel):
     assert [field(panel, key).window_text() for key in tabs] == ["基础", "进阶", "快捷键", "设置"]
     effects = ["TopmostBox", "HiddenBox", "ClickThroughBox", "InvertBox", "GrayBox"]
     basic = {"TargetBox", "PickWindowButton", "OpacityInput", "TintColorButton", "TintStrengthInput", *effects}
-    recorders = {stem + "ShortcutBox" for stem in ("Hide", "Through", "OpacityUp", "OpacityDown")}
+    recorders = {stem + "ShortcutBox" for stem in ("Hide", "Through", "OpacityUp", "OpacityDown", "Exit")}
     settings = {"ThemeBox", "ToolPin", "MiniStyleBox", "EditToolbarActions"}
     tab(panel, "BasicTab")
     ids = visible_ids(panel)

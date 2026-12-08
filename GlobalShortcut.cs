@@ -162,7 +162,7 @@ internal sealed partial class ShortcutEditor : IDisposable
     private readonly nint _hwnd;
     private readonly Binding[] _bindings;
     private readonly Action<string> _status;
-    private readonly Func<string?> _mouseTarget;
+    private readonly Func<string?> _shortcutContext;
     private readonly SubclassProc _windowProc;
     private readonly HookProc _keyboardProc;
     private readonly HookProc _mouseProc;
@@ -176,18 +176,19 @@ internal sealed partial class ShortcutEditor : IDisposable
     private bool _disposed;
 
     internal ShortcutEditor(nint hwnd, (TextBox, Control, Action) hide, (TextBox, Control, Action) through,
-        (TextBox, Control, Action) increase, (TextBox, Control, Action) decrease,
-        Func<string?> mouseTarget, Action<string> status)
+        (TextBox, Control, Action) increase, (TextBox, Control, Action) decrease, (TextBox, Control, Action) exit,
+        Func<string?> shortcutContext, Action<string> status)
     {
         _hwnd = hwnd;
         _status = status;
-        _mouseTarget = mouseTarget;
+        _shortcutContext = shortcutContext;
         _bindings =
         [
             new("隐藏", "shortcut.json", hide, new(6, 'H'), 0x4721),
             new("页面穿透", "passthrough-shortcut.json", through, new(6, 'P'), 0x4723),
             new("增加不透明度", "opacity-increase-shortcut.json", increase, null, 0x4725),
-            new("减少不透明度", "opacity-decrease-shortcut.json", decrease, null, 0x4727)
+            new("减少不透明度", "opacity-decrease-shortcut.json", decrease, null, 0x4727),
+            new("退出", "exit-shortcut.json", exit, null, 0x4729)
         ];
         _windowProc = Receive;
         _keyboardProc = CaptureKey;
@@ -513,14 +514,20 @@ internal sealed partial class ShortcutEditor : IDisposable
         return DefSubclassProc(hwnd, msg, wp, lp);
     }
 
-    private void QueueActivation(Binding binding, string? mouseTarget = null, int count = 1)
+    private void QueueActivation(Binding binding, string? context = null, int count = 1)
     {
         var shortcut = binding.ActiveValue;
+        context ??= _shortcutContext();
+        if (context == null) return;
         binding.Field.DispatcherQueue.TryEnqueue(() =>
         {
-            if (_disposed || _editing != null || shortcut == null || !ReferenceEquals(binding.ActiveValue, shortcut)) return;
-            if (mouseTarget != null && (_mouseTarget() != mouseTarget || !binding.ActionControl.IsEnabled)) return;
-            for (int i = 0; i < count; i++) binding.Activate();
+            // 等待调度期间可能换绑窗口，多刻度滚轮的第一次动作也可能已经关闭面板。
+            for (int i = 0; i < count; i++)
+            {
+                if (_disposed || _editing != null || context != _shortcutContext() || !binding.ActionControl.IsEnabled ||
+                    shortcut == null || !ReferenceEquals(binding.ActiveValue, shortcut)) return;
+                binding.Activate();
+            }
         });
     }
 
